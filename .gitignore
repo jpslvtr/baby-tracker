@@ -18,3 +18,5 @@ CLAUDE.local.md
 wm*
 repomix*
 repopack*
+
+.env
