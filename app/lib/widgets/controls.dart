@@ -37,6 +37,7 @@ class AppButton extends StatefulWidget {
     super.key,
     required this.onPressed,
     this.tone = ButtonTone.plain,
+    this.leading,
     this.fontSize = 16,
     this.padding = const EdgeInsets.symmetric(vertical: 13, horizontal: 14),
   }) : icon = null;
@@ -48,11 +49,15 @@ class AppButton extends StatefulWidget {
     required IconData this.icon,
     required this.onPressed,
   }) : tone = ButtonTone.plain,
+       leading = null,
        fontSize = 16,
        padding = const EdgeInsets.all(8);
 
   final String label;
   final IconData? icon;
+
+  /// Shown before the label, in its own colors.
+  final Widget? leading;
   final VoidCallback? onPressed;
   final ButtonTone tone;
   final double fontSize;
@@ -102,15 +107,26 @@ class _AppButtonState extends State<AppButton> {
           ),
           child: widget.icon != null
               ? Icon(widget.icon, size: 18, color: text)
-              : Text(
-                  widget.label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: widget.fontSize,
-                    fontWeight: tone.fill == null ? null : FontWeight.w600,
-                    height: 1.2,
-                    color: text,
-                  ),
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 10,
+                  children: [
+                    ?widget.leading,
+                    Flexible(
+                      child: Text(
+                        widget.label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: widget.fontSize,
+                          fontWeight: tone.fill == null
+                              ? null
+                              : FontWeight.w600,
+                          height: 1.2,
+                          color: text,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
         ),
       ),

@@ -72,12 +72,14 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 const SizedBox(height: 15),
                 AppButton(
-                  'Sign in with Google',
+                  'Continue with Google',
+                  leading: Image.asset('assets/google_logo.png', height: 20),
                   tone: ButtonTone.primary,
                   onPressed: () => _run((auth) => auth.signInWithGoogle()),
                 ),
                 const SizedBox(height: 12),
                 SignInWithAppleButton(
+                  text: 'Continue with Apple',
                   style: Theme.of(context).brightness == Brightness.dark
                       ? SignInWithAppleButtonStyle.white
                       : SignInWithAppleButtonStyle.black,
