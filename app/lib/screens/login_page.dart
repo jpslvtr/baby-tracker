@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../app_state.dart';
-import '../theme.dart';
 import '../services/auth_service.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/controls.dart';
 

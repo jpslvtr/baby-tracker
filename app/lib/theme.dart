@@ -1,6 +1,16 @@
 import 'package:flutter/material.dart';
 
 const monospaceFont = 'Menlo';
+
+/// An entry type keeps its color in the list and on the graphs.
+abstract final class EntryColors {
+  static const breastMilk = Color(0xFF4CAF50);
+  static const formula = Color(0xFF2196F3);
+  static const mixedDiaper = Color(0xFFFF9800);
+  static const pump = Color(0xFFE91E63);
+  static const sleep = Color(0xFF00897B);
+}
+
 const corners = BorderRadius.all(Radius.circular(8));
 
 /// Mostly grays, so that color is left to mean something: an entry's type, a

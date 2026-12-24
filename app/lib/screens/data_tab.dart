@@ -663,14 +663,13 @@ class _EntryCard extends StatelessWidget {
   static TextStyle _detailStyle(BuildContext context) =>
       TextStyle(fontSize: 13, height: 1.5, color: context.colors.mutedText);
 
-  /// The same colors as the graphs, so a type is easy to spot in the list.
   Color _typeColor(Palette colors) => switch (entry) {
-    BottleEntry(kind: MilkKind.formula) => const Color(0xFF2196F3),
-    BottleEntry() || BreastFeedEntry() => const Color(0xFF4CAF50),
-    DiaperEntry() => const Color(0xFFFF9800),
-    PumpEntry() => const Color(0xFFE91E63),
+    BottleEntry(kind: MilkKind.formula) => EntryColors.formula,
+    BottleEntry() || BreastFeedEntry() => EntryColors.breastMilk,
+    DiaperEntry() => EntryColors.mixedDiaper,
+    PumpEntry() => EntryColors.pump,
     SolidsEntry() => colors.yellow,
-    SleepEntry() => const Color(0xFF00897B),
+    SleepEntry() => EntryColors.sleep,
   };
 
   List<String> get _details => switch (entry) {

@@ -18,15 +18,15 @@ import '../widgets/controls.dart';
 import '../widgets/tab_panel.dart';
 
 enum _Series {
-  breastMilk('Bottle - Breast Milk', Color(0xFF4CAF50), 'oz'),
-  formula('Bottle - Formula', Color(0xFF2196F3), 'oz'),
+  breastMilk('Bottle - Breast Milk', EntryColors.breastMilk, 'oz'),
+  formula('Bottle - Formula', EntryColors.formula, 'oz'),
   milk('Bottle - All', Color(0xFF9C27B0), 'oz'),
   pee('Diaper - Pee', null, null),
   poo('Diaper - Poo', Color(0xFF795548), null),
-  mixed('Diaper - Mixed', Color(0xFFFF9800), null),
+  mixed('Diaper - Mixed', EntryColors.mixedDiaper, null),
   diapers('Diaper - All', Color(0xFF607D8B), null),
-  pumped('Pump', Color(0xFFE91E63), 'oz'),
-  sleep('Sleep', Color(0xFF00897B), 'hrs');
+  pumped('Pump', EntryColors.pump, 'oz'),
+  sleep('Sleep', EntryColors.sleep, 'hrs');
 
   const _Series(this._name, this._color, this._unit);
   final String _name;
