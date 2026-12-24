@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../services/family_store.dart';
 import '../widgets/common.dart';
+import '../widgets/controls.dart';
 import '../widgets/settings_form.dart';
 import 'account_actions.dart';
 
@@ -88,17 +89,17 @@ class _FamilySetupPageState extends State<FamilySetupPage> {
                 const Text(
                   'If someone sent you an invite code, enter it here.',
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _code,
-                  autocorrect: false,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(labelText: 'Invite code'),
+                LabeledField(
+                  'Invite Code',
+                  child: TextField(
+                    controller: _code,
+                    autocorrect: false,
+                    textCapitalization: TextCapitalization.characters,
+                  ),
                 ),
-                const SizedBox(height: 12),
-                FilledButton.tonal(
+                BevelButton(
+                  _joining ? 'Joining...' : 'Join',
                   onPressed: _joining ? null : _join,
-                  child: Text(_joining ? 'Joining...' : 'Join'),
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 20),

@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../services/auth_service.dart';
 import '../services/family_store.dart';
 import '../widgets/common.dart';
+import '../widgets/controls.dart';
 
 /// Asks first, then deletes the account and any data only this person has.
 Future<void> deleteAccount(
@@ -44,11 +45,13 @@ Future<String?> _askPassword(BuildContext context) {
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Confirm your password'),
-      content: TextField(
-        autofocus: true,
-        obscureText: true,
-        decoration: const InputDecoration(labelText: 'Password'),
-        onChanged: (value) => password = value,
+      content: LabeledField(
+        'Password',
+        child: TextField(
+          autofocus: true,
+          obscureText: true,
+          onChanged: (value) => password = value,
+        ),
       ),
       actions: [
         TextButton(

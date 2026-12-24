@@ -13,6 +13,7 @@ import 'screens/login_page.dart';
 import 'services/auth_service.dart';
 import 'services/family_store.dart';
 import 'theme.dart';
+import 'widgets/controls.dart';
 
 /// Set with --dart-define=EMULATOR=true to test without touching real data.
 const _useEmulator = bool.fromEnvironment('EMULATOR');
@@ -83,9 +84,9 @@ class _LoadFailedPage extends StatelessWidget {
           children: [
             const Text('Could not load your family. Check your connection.'),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: state.retry,
-              child: const Text('Try again'),
+            SizedBox(
+              width: 200,
+              child: BevelButton('Try again', onPressed: state.retry),
             ),
             TextButton(
               onPressed: state.auth.signOut,

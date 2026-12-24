@@ -4,6 +4,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../models/family_settings.dart';
 import '../services/family_clock.dart';
 import 'common.dart';
+import 'controls.dart';
 
 /// Edits a family's settings. Used for both first setup and later changes.
 class SettingsForm extends StatefulWidget {
@@ -109,15 +110,16 @@ class SettingsFormState extends State<SettingsForm> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      TextField(
-        controller: _name,
-        textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(labelText: 'Baby\'s name (optional)'),
+      LabeledField(
+        'Baby\'s Name (optional)',
+        child: TextField(
+          controller: _name,
+          textCapitalization: TextCapitalization.words,
+        ),
       ),
-      const SizedBox(height: 6),
       PickerField(
-        label: 'Birth date',
-        value: _birthDate == null ? null : FamilyClock.longDay(_birthDate!),
+        label: 'Birth Date',
+        value: _birthDate == null ? null : FamilyClock.fieldDay(_birthDate!),
         onTap: () async {
           final now = DateTime.now();
           final today = CalendarDay(now.year, now.month, now.day);
@@ -130,57 +132,52 @@ class SettingsFormState extends State<SettingsForm> {
         },
       ),
       PickerField(
-        label: 'Time zone',
+        label: 'Time Zone',
         value: _zone,
         onTap: () async {
           final zone = await pickZone(context);
           if (zone != null) setState(() => _zone = zone);
         },
       ),
-      _choice<VolumeUnit>('Bottle units', _unit, {
+      _choice<VolumeUnit>('Bottle Units', _unit, {
         for (final unit in VolumeUnit.values) unit: unit.name,
       }, (value) => _unit = value),
-      const _Heading('What to track'),
+      const _Heading('What to Track'),
       const Text('Archived hides a feature from Add but keeps its history.'),
-      _feature('Breast milk bottles', _breastMilk, (v) => _breastMilk = v),
-      _feature('Formula bottles', _formula, (v) => _formula = v),
+      _feature('Breast Milk Bottles', _breastMilk, (v) => _breastMilk = v),
+      _feature('Formula Bottles', _formula, (v) => _formula = v),
       if (_formula.isVisible)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: TextField(
-            controller: _brands,
-            decoration: const InputDecoration(
-              labelText: 'Formula brands, separated by commas',
-            ),
-          ),
+        LabeledField(
+          'Formula Brands, separated by commas',
+          child: TextField(controller: _brands),
         ),
       if (_breastMilk.isAddable || _formula.isAddable)
-        _choice<double?>('Show next feed times', _nextFeed, {
+        _choice<double?>('Show Next Feed Times', _nextFeed, {
           null: 'Off',
           for (final hours in _hoursWith(_nextFeed))
             hours: 'Every ${_plain(hours)} hours',
         }, (value) => _nextFeed = value),
       _feature('Sleep', _sleep, (v) => _sleep = v),
       if (_sleep.isVisible) ...[
-        _choice<int>('Day starts', _dayStart, {
+        _choice<int>('Day Starts', _dayStart, {
           for (var hour = 0; hour < 24; hour++) hour: hourLabel(hour),
         }, (value) => _dayStart = value),
-        _choice<int>('Night starts', _nightStart, {
+        _choice<int>('Night Starts', _nightStart, {
           for (var hour = 0; hour < 24; hour++) hour: hourLabel(hour),
         }, (value) => _nightStart = value),
       ],
       _feature('Solids', _solids, (v) => _solids = v),
       _feature('Pumping', _pumping, (v) => _pumping = v),
       if (_pumping.isAddable)
-        _choice<double>('Time between pumps', _nextPump, {
+        _choice<double>('Time Between Pumps', _nextPump, {
           for (final hours in _hoursWith(_nextPump))
             hours: '${_plain(hours)} hours',
         }, (value) => _nextPump = value),
       _feature('Vitamin D', _vitaminD, (v) => _vitaminD = v),
       const SizedBox(height: 16),
-      FilledButton(
+      BevelButton(
+        _saving ? 'Saving...' : widget.saveLabel,
         onPressed: _saving ? null : _save,
-        child: Text(_saving ? 'Saving...' : widget.saveLabel),
       ),
     ],
   );
@@ -208,16 +205,12 @@ class SettingsFormState extends State<SettingsForm> {
     T value,
     Map<T, String> options,
     void Function(T) assign,
-  ) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: DropdownButtonFormField<T>(
-      initialValue: value,
-      decoration: InputDecoration(labelText: label),
-      items: [
-        for (final option in options.entries)
-          DropdownMenuItem(value: option.key, child: Text(option.value)),
-      ],
-      onChanged: (picked) => setState(() => assign(picked as T)),
+  ) => LabeledField(
+    label,
+    child: Select<T>(
+      value: value,
+      options: options,
+      onChanged: (picked) => setState(() => assign(picked)),
     ),
   );
 }
@@ -229,7 +222,10 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 20, bottom: 4),
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+    ),
   );
 }
 
@@ -272,7 +268,7 @@ class _ZoneListState extends State<_ZoneList> {
         children: [
           TextField(
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Search by city'),
+            decoration: const InputDecoration(hintText: 'Search by city'),
             onChanged: (value) => setState(() => _search = value),
           ),
           Expanded(

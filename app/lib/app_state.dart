@@ -50,6 +50,7 @@ class AppState extends ChangeNotifier {
   }
 
   static const _zoneKey = 'displayTimeZone';
+  static const _otherZoneKey = 'otherTimeZone';
 
   final AuthService auth;
   final FamilyStore store;
@@ -73,10 +74,17 @@ class AppState extends ChangeNotifier {
   /// The zone this phone shows times in, or null to use the family's.
   String? get displayZone => _prefs.getString(_zoneKey);
 
+  /// The last zone picked besides the family's, kept so that switching back to
+  /// it is quick.
+  String? get otherZone => _prefs.getString(_otherZoneKey) ?? displayZone;
+
   Future<void> setDisplayZone(String? zone) async {
-    zone == null
-        ? await _prefs.remove(_zoneKey)
-        : await _prefs.setString(_zoneKey, zone);
+    if (zone == null) {
+      await _prefs.remove(_zoneKey);
+    } else {
+      await _prefs.setString(_zoneKey, zone);
+      await _prefs.setString(_otherZoneKey, zone);
+    }
     final current = _stage;
     if (current is Ready) {
       _show(_ready(current.user, current.family, current.settings));

@@ -187,16 +187,26 @@ class FamilyStore {
           .map(_parse);
 
   /// Newest first. [type] is the stored type name.
-  Stream<List<Entry>> watchLatest(Family family, String type, int count) =>
-      family.entries
-          .where('type', isEqualTo: type)
-          .orderBy('startTime', descending: true)
-          .limit(count)
-          .snapshots()
-          .map(_parse);
+  Stream<List<Entry>> watchLatest(
+    Family family,
+    String type,
+    int count, {
+    DateTime? before,
+  }) => family.entries
+      .where('type', isEqualTo: type)
+      .where(
+        'startTime',
+        isLessThan: before == null ? null : Timestamp.fromDate(before),
+      )
+      .orderBy('startTime', descending: true)
+      .limit(count)
+      .snapshots()
+      .map(_parse);
 
-  Future<List<Entry>> allEntries(Family family) async =>
-      _parse(await family.entries.orderBy('startTime', descending: true).get());
+  Stream<List<Entry>> watchAll(Family family) => family.entries
+      .orderBy('startTime', descending: true)
+      .snapshots()
+      .map(_parse);
 
   Stream<Set<CalendarDay>> watchVitaminD(
     Family family,

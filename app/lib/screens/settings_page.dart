@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/controls.dart';
 import '../widgets/settings_form.dart';
 import 'account_actions.dart';
 
@@ -93,23 +94,10 @@ class SettingsPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (stage.family.canInvite)
-                FilledButton.tonalIcon(
+                BevelButton(
+                  'Invite a family member',
                   onPressed: () => _invite(context, stage),
-                  icon: const Icon(Icons.person_add),
-                  label: const Text('Invite a family member'),
                 ),
-              PickerField(
-                label: 'Show times on this phone in',
-                value: state.displayZone ?? 'Family time zone',
-                onTap: () async {
-                  final zone = await pickZone(context);
-                  if (zone != null) await state.setDisplayZone(zone);
-                },
-                onClear: state.displayZone == null
-                    ? null
-                    : () => state.setDisplayZone(null),
-              ),
-              const Divider(height: 32),
               SettingsForm(
                 initial: stage.settings,
                 saveLabel: 'Save changes',

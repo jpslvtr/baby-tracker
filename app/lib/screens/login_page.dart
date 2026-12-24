@@ -4,8 +4,8 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../app_state.dart';
 import '../services/auth_service.dart';
-import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/controls.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -51,46 +51,30 @@ class _LoginPageState extends State<LoginPage> {
     body: Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 400),
+          padding: const EdgeInsets.fromLTRB(28, 38, 28, 10),
+          decoration: panelDecoration,
           child: AbsorbPointer(
             absorbing: _busy,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.child_care, size: 72, color: accent),
-                const SizedBox(height: 12),
-                Text(
+                const Text(
                   'Baby Tracker',
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineMedium,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Diapers, bottles and sleep, shared by family.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: mutedText),
-                ),
-                const SizedBox(height: 40),
+                const SizedBox(height: 15),
                 SignInWithAppleButton(
                   style: SignInWithAppleButtonStyle.white,
                   height: 48,
                   onPressed: () => _run((auth) => auth.signInWithApple()),
                 ),
                 const SizedBox(height: 12),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
+                BevelButton(
+                  'Sign in with Google',
                   onPressed: () => _run((auth) => auth.signInWithGoogle()),
-                  child: const Text(
-                    'Sign in with Google',
-                    style: TextStyle(fontSize: 19),
-                  ),
                 ),
                 const SizedBox(height: 12),
                 if (_showEmail)
@@ -118,30 +102,33 @@ class _LoginPageState extends State<LoginPage> {
   );
 
   List<Widget> _emailForm() => [
-    TextField(
-      controller: _email,
-      keyboardType: TextInputType.emailAddress,
-      autocorrect: false,
-      autofillHints: const [AutofillHints.email],
-      decoration: const InputDecoration(labelText: 'Email'),
+    LabeledField(
+      'Email',
+      child: TextField(
+        controller: _email,
+        keyboardType: TextInputType.emailAddress,
+        autocorrect: false,
+        autofillHints: const [AutofillHints.email],
+      ),
     ),
-    const SizedBox(height: 12),
-    TextField(
-      controller: _password,
-      obscureText: true,
-      autofillHints: [
-        _creating ? AutofillHints.newPassword : AutofillHints.password,
-      ],
-      decoration: const InputDecoration(labelText: 'Password'),
+    LabeledField(
+      'Password',
+      child: TextField(
+        controller: _password,
+        obscureText: true,
+        autofillHints: [
+          _creating ? AutofillHints.newPassword : AutofillHints.password,
+        ],
+      ),
     ),
-    const SizedBox(height: 12),
-    FilledButton(
+    const SizedBox(height: 4),
+    BevelButton(
+      _creating ? 'Create account' : 'Sign in',
       onPressed: () => _run(
         (auth) => _creating
             ? auth.createAccount(_email.text, _password.text)
             : auth.signInWithPassword(_email.text, _password.text),
       ),
-      child: Text(_creating ? 'Create account' : 'Sign in'),
     ),
     TextButton(
       onPressed: () => setState(() => _creating = !_creating),

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../models/entry.dart';
 import '../models/family_settings.dart';
+import '../theme.dart';
 import 'common.dart';
+import 'controls.dart';
 
 enum EntryKind {
   diaper('Diaper'),
@@ -48,12 +50,14 @@ class EntryForm extends StatefulWidget {
     required this.ready,
     required this.kind,
     this.existing,
+    this.onCancel,
     required this.onSubmit,
   });
 
   final Ready ready;
   final EntryKind kind;
   final Entry? existing;
+  final VoidCallback? onCancel;
   final void Function(Entry entry) onSubmit;
 
   @override
@@ -63,18 +67,24 @@ class EntryForm extends StatefulWidget {
 class _EntryFormState extends State<EntryForm> {
   FamilySettings get _settings => widget.ready.settings;
 
-  late DateTime _start = widget.existing?.start ?? DateTime.now();
+  /// A new sleep starts blank, so a guess is never logged by accident.
+  late DateTime? _start =
+      widget.existing?.start ??
+      (widget.kind == EntryKind.sleep ? null : DateTime.now());
+
+  /// Editing a sleep in progress offers now as its end.
   late DateTime? _end = switch (widget.existing) {
-    SleepEntry(:final end) => end,
+    SleepEntry(:final end) => end ?? DateTime.now(),
     _ => null,
   };
+  String? _problem;
   late DiaperKind _diaper = switch (widget.existing) {
     DiaperEntry(:final kind) => kind,
     _ => DiaperKind.pee,
   };
   late VolumeUnit _unit = _existingVolume?.unit ?? _settings.unit;
   late final _amount = TextEditingController(
-    text: _existingVolume == null ? '' : _plain(_existingVolume!.amount),
+    text: _existingVolume?.amount.toStringAsFixed(2),
   );
   late String _brand = _initialBrand();
   late final _notes = TextEditingController(text: _notesWithoutBrand());
@@ -83,9 +93,6 @@ class _EntryFormState extends State<EntryForm> {
     BottleEntry(:final volume) || PumpEntry(:final volume) => volume,
     _ => null,
   };
-
-  static String _plain(double amount) =>
-      amount.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
   bool _isBrand(String text) =>
       _settings.brands.contains(text) || _settings.pastBrands.contains(text);
@@ -133,7 +140,10 @@ class _EntryFormState extends State<EntryForm> {
     final amount = _typedAmount;
     setState(() {
       if (amount != null) {
-        _amount.text = _plain(Volume(amount, _unit).convertedTo(unit).amount);
+        _amount.text = Volume(
+          amount,
+          _unit,
+        ).convertedTo(unit).amount.toStringAsFixed(2);
       }
       _unit = unit;
     });
@@ -141,19 +151,23 @@ class _EntryFormState extends State<EntryForm> {
 
   void _submit() {
     final now = DateTime.now();
+    final start = _start;
     final end = _end;
     final amount = _typedAmount;
-    final problem = _start.isAfter(now)
-        ? 'The start time cannot be in the future.'
+    final problem = start == null
+        ? 'Start time is required'
+        : start.isAfter(now)
+        ? 'Start time cannot be in the future'
         : widget.kind.hasVolume &&
               (amount == null || !amount.isFinite || amount <= 0)
-        ? 'Enter an amount greater than 0.'
+        ? 'Amount must be greater than 0'
         : end != null && end.isAfter(now)
-        ? 'The end time cannot be in the future.'
-        : end != null && !end.isAfter(_start)
-        ? 'The end time must be after the start time.'
+        ? 'End time cannot be in the future'
+        : end != null && !end.isAfter(start)
+        ? 'End time must be after start time'
         : null;
-    if (problem != null) return showMessage(context, problem);
+    setState(() => _problem = problem);
+    if (start == null || problem != null) return;
 
     final id = widget.existing?.id ?? '';
     final notes = _notes.text.trim();
@@ -162,20 +176,20 @@ class _EntryFormState extends State<EntryForm> {
     widget.onSubmit(switch (widget.kind) {
       EntryKind.diaper => DiaperEntry(
         id: id,
-        start: _start,
+        start: start,
         notes: notes,
         kind: _diaper,
       ),
       EntryKind.breastMilk => BottleEntry(
         id: id,
-        start: _start,
+        start: start,
         notes: notes,
         kind: MilkKind.breastMilk,
         volume: Volume(amount!, _unit),
       ),
       EntryKind.formula => BottleEntry(
         id: id,
-        start: _start,
+        start: start,
         notes: brandNotes,
         kind: MilkKind.formula,
         volume: Volume(amount!, _unit),
@@ -183,20 +197,20 @@ class _EntryFormState extends State<EntryForm> {
       ),
       EntryKind.pump => PumpEntry(
         id: id,
-        start: _start,
+        start: start,
         notes: notes,
         volume: Volume(amount!, _unit),
       ),
-      EntryKind.solids => SolidsEntry(id: id, start: _start, notes: notes),
+      EntryKind.solids => SolidsEntry(id: id, start: start, notes: notes),
       EntryKind.sleep => SleepEntry(
         id: id,
-        start: _start,
+        start: start,
         notes: notes,
         end: end,
       ),
       EntryKind.breastFeed => BreastFeedEntry(
         id: id,
-        start: _start,
+        start: start,
         notes: notes,
       ),
     });
@@ -205,43 +219,44 @@ class _EntryFormState extends State<EntryForm> {
   @override
   Widget build(BuildContext context) {
     final clock = widget.ready.clock;
+    final start = _start;
+    final end = _end;
+    final onCancel = widget.onCancel;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PickerField(
-          label: 'Start time',
-          value: clock.dateTime(_start),
+          label: 'Start Time',
+          value: start == null ? null : clock.fieldTime(start),
           onTap: () async {
-            final time = await pickPastTime(context, clock, _start);
+            final time = await pickPastTime(context, clock, start);
             if (time != null) setState(() => _start = time);
           },
         ),
         if (widget.kind == EntryKind.sleep)
           PickerField(
-            label: 'End time (blank while asleep)',
-            value: _end == null ? null : clock.dateTime(_end!),
+            label: 'End Time (optional)',
+            value: end == null ? null : clock.fieldTime(end),
             onTap: () async {
-              final time = await pickPastTime(context, clock, _end);
+              final time = await pickPastTime(context, clock, end);
               if (time != null) setState(() => _end = time);
             },
             onClear: () => setState(() => _end = null),
           ),
         if (widget.kind == EntryKind.diaper)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: SegmentedButton<DiaperKind>(
-              segments: [
-                for (final kind in DiaperKind.values)
-                  ButtonSegment(value: kind, label: Text(kind.stored)),
-              ],
-              selected: {_diaper},
-              onSelectionChanged: (picked) =>
-                  setState(() => _diaper = picked.first),
+          LabeledField(
+            'Type',
+            child: Select<DiaperKind>(
+              value: _diaper,
+              options: {
+                for (final kind in DiaperKind.values) kind: kind.stored,
+              },
+              onChanged: (kind) => setState(() => _diaper = kind),
             ),
           ),
         if (widget.kind.hasVolume)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
+          LabeledField(
+            'Amount',
             child: Row(
               children: [
                 Expanded(
@@ -250,50 +265,82 @@ class _EntryFormState extends State<EntryForm> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(labelText: 'Amount'),
+                    decoration: const InputDecoration(hintText: '0.00'),
                   ),
                 ),
-                const SizedBox(width: 12),
-                SegmentedButton<VolumeUnit>(
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final unit in VolumeUnit.values)
-                      ButtonSegment(value: unit, label: Text(unit.name)),
-                  ],
-                  selected: {_unit},
-                  onSelectionChanged: (picked) => _changeUnit(picked.first),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 70,
+                  child: Select<VolumeUnit>(
+                    value: _unit,
+                    options: {
+                      for (final unit in VolumeUnit.values) unit: unit.name,
+                    },
+                    onChanged: _changeUnit,
+                  ),
                 ),
               ],
             ),
           ),
         if (widget.kind == EntryKind.formula)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: DropdownButtonFormField<String>(
-              initialValue: _brand,
-              decoration: const InputDecoration(labelText: 'Brand'),
-              items: [
+          LabeledField(
+            'Type',
+            child: Select<String>(
+              value: _brand,
+              options: {
                 for (final brand in {..._settings.brands, _brand, _otherBrand})
-                  DropdownMenuItem(value: brand, child: Text(brand)),
-              ],
-              onChanged: (brand) => setState(() => _brand = brand!),
+                  brand: brand,
+              },
+              onChanged: (brand) => setState(() => _brand = brand),
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: TextField(
-            controller: _notes,
-            minLines: 2,
-            maxLines: 5,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Notes (optional)'),
+        LabeledField(
+          'Notes',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.kind == EntryKind.formula)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 5),
+                  padding: const EdgeInsets.fromLTRB(8, 5, 5, 5),
+                  decoration: const BoxDecoration(
+                    color: panelColor,
+                    border: Border(left: BorderSide(color: accent, width: 3)),
+                  ),
+                  child: Text(
+                    'Type: $_brand',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic,
+                      color: mutedText,
+                    ),
+                  ),
+                ),
+              TextField(
+                controller: _notes,
+                minLines: 3,
+                maxLines: 6,
+                textCapitalization: TextCapitalization.sentences,
+                style: const TextStyle(fontFamily: monospaceFont, fontSize: 14),
+                decoration: const InputDecoration(
+                  hintText: 'Optional notes...',
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 6),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(widget.existing == null ? 'Add entry' : 'Save'),
-        ),
+        if (onCancel == null)
+          BevelButton('Add Entry', onPressed: _submit)
+        else
+          Row(
+            spacing: 8,
+            children: [
+              Expanded(child: BevelButton('Save', onPressed: _submit)),
+              Expanded(child: BevelButton('Cancel', onPressed: onCancel)),
+            ],
+          ),
+        if (_problem != null) StatusBox.error(_problem!),
       ],
     );
   }

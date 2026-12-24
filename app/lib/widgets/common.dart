@@ -111,43 +111,6 @@ class _LiveQueryState<T> extends State<LiveQuery<T>> {
   );
 }
 
-class PickerField extends StatelessWidget {
-  const PickerField({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.onTap,
-    this.onClear,
-  });
-
-  final String label;
-  final String? value;
-  final VoidCallback onTap;
-  final VoidCallback? onClear;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: InkWell(
-      onTap: onTap,
-      child: InputDecorator(
-        isEmpty: value == null,
-        decoration: InputDecoration(
-          labelText: label,
-          suffixIcon: value != null && onClear != null
-              ? IconButton(
-                  tooltip: 'Clear',
-                  icon: const Icon(Icons.clear),
-                  onPressed: onClear,
-                )
-              : const Icon(Icons.expand_more),
-        ),
-        child: value == null ? null : Text(value!),
-      ),
-    ),
-  );
-}
-
 Future<DateTime?> _pick(
   BuildContext context,
   CupertinoDatePickerMode mode,

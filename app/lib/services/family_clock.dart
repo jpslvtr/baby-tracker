@@ -2,7 +2,36 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../models/family_settings.dart';
 
-const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const _weekdays = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// Such as "EST - New York".
+String zoneLabel(String name) =>
+    '${zoneAbbreviation(name)} - ${name.split('/').last.replaceAll('_', ' ')}';
+
+String zoneAbbreviation(String name) =>
+    FamilyClock._locationOrUtc(name).currentTimeZone.abbreviation;
 
 /// Converts between instants and what a clock on the wall shows in one zone.
 class FamilyClock {
@@ -37,13 +66,28 @@ class FamilyClock {
         '${local.hour >= 12 ? 'PM' : 'AM'}';
   }
 
+  /// Such as "12/24/2026 9:05 AM".
   String dateTime(DateTime instant) =>
-      '${shortDay(dayOf(instant))}, ${time(instant)}';
+      '${numericDay(dayOf(instant))} ${time(instant)}';
 
-  static String shortDay(CalendarDay day) =>
-      '${weekdayNames[day.weekdayFromSunday]} ${day.month}/${day.day}';
+  /// Such as "Dec 24, 2026 at 9:05 AM", for form fields.
+  String fieldTime(DateTime instant) =>
+      '${fieldDay(dayOf(instant))} at ${time(instant)}';
 
-  static String longDay(CalendarDay day) => '${shortDay(day)}/${day.year}';
+  static String fieldDay(CalendarDay day) =>
+      '${_months[day.month - 1]} ${day.day}, ${day.year}';
+
+  static String numericDay(CalendarDay day) =>
+      '${monthAndDay(day)}/${day.year}';
+
+  static String monthAndDay(CalendarDay day) =>
+      '${'${day.month}'.padLeft(2, '0')}/${'${day.day}'.padLeft(2, '0')}';
+
+  static String longDay(CalendarDay day) =>
+      '${_weekdays[day.weekdayFromSunday]}, ${numericDay(day)}';
+
+  static String weekday(CalendarDay day) =>
+      _weekdays[day.weekdayFromSunday].substring(0, 3);
 }
 
 String hourLabel(int hour) =>

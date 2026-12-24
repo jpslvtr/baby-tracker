@@ -1,5 +1,6 @@
 // Runs the whole app against the local Firebase emulators. See README.md.
 import 'package:babytracker/main.dart' as app;
+import 'package:babytracker/widgets/controls.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +22,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         if (finder.evaluate().isNotEmpty) return;
       }
-      fail('Never appeared: $finder');
+      final shown = tester.widgetList<Text>(find.byType(Text));
+      fail(
+        'Never appeared: $finder\n'
+        'On screen: ${shown.map((text) => text.data).join(' | ')}',
+      );
     }
 
     Future<void> waitUntilGone(Finder finder) async {
@@ -44,8 +49,21 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> openPicker(String label) => tap(
+      find.descendant(
+        of: find.widgetWithText(PickerField, '$label:'),
+        matching: find.byType(InkWell),
+      ),
+    );
     Future<void> tapText(String text) => tap(find.text(text));
-    Finder field(String label) => find.widgetWithText(TextField, label);
+    Finder field(String label) => find.descendant(
+      of: find.ancestor(
+        of: find.text('$label:'),
+        matching: find.byType(LabeledField),
+      ),
+      matching: find.byType(TextField),
+    );
+    Finder button(String label) => find.widgetWithText(BevelButton, label);
 
     Future<void> type(String label, String text) async {
       await waitFor(field(label));
@@ -57,8 +75,11 @@ void main() {
 
     Future<void> choose(String label, String option) async {
       await tap(
-        find.ancestor(
-          of: find.text(label),
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('$label:'),
+            matching: find.byType(LabeledField),
+          ),
           matching: find.byWidgetPredicate(
             (widget) => widget is DropdownButtonFormField,
           ),
@@ -67,12 +88,7 @@ void main() {
       await tap(find.text(option).last);
     }
 
-    Future<void> openTab(String label) => tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text(label),
-      ),
-    );
+    Future<void> add(String type) => choose('Entry Type', type);
 
     Future<void> createAccount(String email) async {
       await tapText('Use email instead');
@@ -107,7 +123,7 @@ void main() {
     await tapText('Use email instead');
     await type('Email', first);
     await type('Password', 'wrong-password');
-    await tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tap(button('Sign in'));
     await waitFor(find.byType(SnackBar));
     await FirebaseAuth.instance.signOut();
     await tapText('Create a new account');
@@ -115,23 +131,23 @@ void main() {
     await tapText('Create account');
 
     await waitFor(find.text('Join your family'));
-    await type('Invite code', 'ABCD2345');
+    await type('Invite Code', 'ABCD2345');
     await tapText('Join');
     await waitFor(find.textContaining('not valid or has expired'));
     await tapText('Start tracking');
     await waitFor(find.text('Choose the birth date.'));
 
     // Set up with every feature on.
-    await type('Baby\'s name (optional)', 'Robin');
-    await tapText('Birth date');
+    await type('Baby\'s Name (optional)', 'Robin');
+    await openPicker('Birth Date');
     await tapText('Done');
-    await type('Formula brands, separated by commas', 'Brand A, Brand B');
-    await choose('Show next feed times', 'Every 3 hours');
+    await type('Formula Brands, separated by commas', 'Brand A, Brand B');
+    await choose('Show Next Feed Times', 'Every 3 hours');
     await choose('Solids', 'On');
     await choose('Pumping', 'On');
     await choose('Vitamin D', 'On');
     await tapText('Start tracking');
-    await waitFor(find.widgetWithText(AppBar, 'Robin'));
+    await waitFor(find.text('Robin'));
 
     final user = FirebaseAuth.instance.currentUser!;
     final db = FirebaseFirestore.instance;
@@ -146,54 +162,62 @@ void main() {
     }
 
     // Add one of everything.
-    await tapText('Diaper');
-    await tapText('Mixed');
-    await tapText('Add entry');
-    await waitFor(find.text('Diaper added'));
+    await tap(button('Add Entry').last);
+    await waitFor(find.text('Select an entry type first'));
+    await add('Diaper');
+    await choose('Type', 'Mixed');
+    await tap(button('Add Entry').last);
+    await waitFor(find.text('Entry added successfully!'));
     expect((await stored('Diaper'))['diaperType'], 'Mixed');
 
-    await tapText('Bottle - Formula');
-    await tapText('Add entry');
-    await waitFor(find.text('Enter an amount greater than 0.'));
+    await add('Bottle - Formula');
+    await tap(button('Add Entry').last);
+    await waitFor(find.text('Amount must be greater than 0'));
     await type('Amount', '4');
-    await tapText('ml');
-    expect(find.text('118.29'), findsOneWidget);
     await tapText('oz');
+    await tap(find.text('ml').last);
+    expect(find.text('118.29'), findsOneWidget);
+    await tapText('ml');
+    await tap(find.text('oz').last);
     await type('Amount', '4.5');
-    await choose('Brand', 'Brand B');
-    await type('Notes (optional)', 'half asleep');
-    await tapText('Add entry');
-    await waitFor(find.textContaining('Next:'));
+    await choose('Type', 'Brand B');
+    await type('Notes', 'half asleep');
+    await tap(button('Add Entry').last);
+    await waitFor(find.textContaining('Next bottles:'));
     final formula = await stored('Feed', 'Formula');
     expect(formula['amount'], 4.5);
     expect(formula['formulaType'], 'Brand B');
     expect(formula['notes'], 'Brand B\nhalf asleep');
 
-    await tapText('Bottle - Breast Milk');
+    await add('Bottle - Breast Milk');
     await type('Amount', '3');
-    await tapText('Add entry');
+    await tap(button('Add Entry').last);
     expect((await stored('Feed', 'Breast Milk'))['amount'], 3);
 
-    await tapText('Pump');
+    await add('Pump');
     await type('Amount', '100');
-    await tapText('Add entry');
+    await tap(button('Add Entry').last);
     expect((await stored('Pump'))['amount'], 100);
 
-    await tapText('Solids');
-    await type('Notes (optional)', 'banana');
-    await tapText('Add entry');
+    await add('Solids');
+    await type('Notes', 'banana');
+    await tap(button('Add Entry').last);
     expect((await stored('Solids'))['notes'], 'banana');
 
-    await tapText('Sleep');
-    await tapText('Add entry');
-    await waitFor(find.text('Time asleep'));
+    await add('Sleep');
+    await tap(button('Add Entry').last);
+    await waitFor(find.text('Start time is required'));
+    await openPicker('Start Time');
+    await tapText('Done');
+    await tap(button('Add Entry').last);
+    await waitFor(find.text('Time Asleep'));
     expect((await stored('Sleep'))['endTime'], isNull);
-    await tapText('Sleep');
-    await tapText('Awake now');
-    await waitFor(find.text('Time awake'));
+    await add('Sleep');
+    await tapText('End Sleep Now');
+    await waitFor(find.text('Time Awake'));
     expect((await stored('Sleep'))['endTime'], isA<Timestamp>());
 
-    await tapText('Vitamin D today');
+    await tapText('Record Vitamin D drop');
     await tester.pump(const Duration(milliseconds: 500));
     expect(
       (await db.collection('families/$familyId/vitaminD').get()).docs.single
@@ -206,40 +230,53 @@ void main() {
     );
 
     // Filter, edit and delete.
-    await openTab('Data');
-    await waitFor(find.text('Vitamin D: Yes'));
-    await waitFor(find.text('Total milk: 7.5 oz / 222 ml'));
-    await choose('Type', 'Bottle - Formula');
+    await tapText('Data');
+    await waitFor(find.text('Yes'));
+    await waitFor(find.text('Total Milk Volume: 7.5 oz / 222 ml'));
+    await choose('Filter by Type', 'Bottle - Formula');
     await scrollTo(find.textContaining('half asleep'));
-    await tap(find.textContaining('half asleep'));
-    await waitFor(find.text('Edit Bottle - Formula'));
+    await tapText('Edit');
+    await waitFor(find.text('Edit Entry'));
     expect(find.text('half asleep'), findsOneWidget);
+    await tapText('Cancel');
+    await tapText('Edit');
     await type('Amount', '5');
     await tapText('Save');
     await waitFor(find.textContaining('5.0 oz / 148 ml'));
     expect((await stored('Feed', 'Formula'))['notes'], 'Brand B\nhalf asleep');
 
-    await scrollTo(find.byTooltip('Delete'));
-    await tap(find.byTooltip('Delete'));
+    await scrollTo(button('Delete'));
+    await tap(button('Delete'));
     await tapText('Cancel');
-    expect(find.byTooltip('Delete'), findsOneWidget);
-    await tap(find.byTooltip('Delete'));
+    expect(button('Delete'), findsOneWidget);
+    await tap(button('Delete'));
     await tap(find.widgetWithText(TextButton, 'Delete'));
-    await waitFor(find.text('No entries for these dates.'));
+    await waitFor(find.text('No entries match the selected filters.'));
+    await choose('Filter by Type', 'All Types');
+    await tapText('All Time');
+    await waitFor(find.text('Number of Feeds: 2'));
+    await tapText('3 Days Ago');
+    await waitFor(find.text('No entries found.'));
 
-    // Graphs draw for every period.
-    await openTab('Graphs');
-    for (final period in ['7 days', '90 days', 'All']) {
-      await tapText(period);
+    // Graphs and the raw data.
+    await tapText('Graphs');
+    await tapText('Update Graph');
+    await waitFor(find.textContaining('at least one data series'));
+    for (final label in ['Bottle - All', 'Sleep (hrs, 7pm-7am)', 'Pump']) {
+      await tap(find.widgetWithText(CheckRow, label));
     }
-    for (final label in ['Formula (oz)', 'Sleep (hours)', 'Pumped (oz)']) {
-      await tap(find.widgetWithText(FilterChip, label));
-    }
-    await tapText('Copy all entries as JSON');
+    await tapText('Update Graph');
+    await waitFor(find.text('Baby Tracker Data'));
+    await tapText('Show JSON Data');
+    await waitFor(find.textContaining('"subType": "Breast Milk"'));
+    await tapText('Diapers');
+    await waitFor(find.textContaining('"diaperType": "Mixed"'));
+    await tapText('Copy');
     await waitFor(find.text('Copied'));
+    await tapText('Hide JSON Data');
 
     // Invite a second parent.
-    await tap(find.byTooltip('Settings'));
+    await tap(find.byIcon(Icons.settings));
     await tapText('Invite a family member');
     await waitFor(find.byType(SelectableText));
     final code = tester.widget<SelectableText>(find.byType(SelectableText));
@@ -251,17 +288,17 @@ void main() {
 
     await waitFor(find.text('Use email instead'));
     await createAccount(second);
-    await type('Invite code', code.data!.toLowerCase());
+    await type('Invite Code', code.data!.toLowerCase());
     await tapText('Join');
-    await waitFor(find.widgetWithText(AppBar, 'Robin'));
-    expect(find.widgetWithText(ChoiceChip, 'Pump'), findsNothing);
-    await tapText('Diaper');
-    await tapText('Add entry');
-    await waitFor(find.text('Diaper added'));
+    await waitFor(find.text('Robin'));
+    expect(find.text('Last Pump'), findsNothing);
+    await add('Diaper');
+    await tap(button('Add Entry').last);
+    await waitFor(find.text('Entry added successfully!'));
     expect((await entries.get()).docs.length, 6);
 
     // The second parent leaves, and the first still has everything.
-    await tap(find.byTooltip('Settings'));
+    await tap(find.byIcon(Icons.settings));
     await tapText('Leave this family');
     await tap(find.widgetWithText(TextButton, 'Leave'));
     await waitFor(find.text('Join your family'));
@@ -283,10 +320,10 @@ void main() {
     await tapText('Use email instead');
     await type('Email', first);
     await type('Password', 'local-test');
-    await tap(find.widgetWithText(FilledButton, 'Sign in'));
-    await waitFor(find.widgetWithText(AppBar, 'Robin'));
+    await tap(button('Sign in'));
+    await waitFor(find.text('Robin'));
     expect((await entries.get()).docs.length, 6);
-    await tap(find.byTooltip('Settings'));
+    await tap(find.byIcon(Icons.settings));
     await tapText('Delete account');
     await tap(find.widgetWithText(TextButton, 'Delete'));
     await type('Password', 'local-test');
