@@ -196,7 +196,12 @@ class _GraphsTabState extends State<GraphsTab> {
           topTitles: const AxisTitles(),
           rightTitles: const AxisTitles(),
           leftTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: true, reservedSize: 36),
+            // The highest value is rarely round, so its label would wrap.
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 36,
+              maxIncluded: false,
+            ),
           ),
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
