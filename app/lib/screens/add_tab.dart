@@ -103,15 +103,17 @@ class _AddTabState extends State<AddTab> {
                   ),
                 ),
                 if (kind == null)
-                  BevelButton(
+                  AppButton(
                     'Add Entry',
+                    tone: ButtonTone.primary,
                     onPressed: () => _showStatus(
                       const StatusBox.error('Select an entry type first'),
                     ),
                   )
                 else if (kind == EntryKind.sleep && ongoing != null) ...[
-                  BevelButton(
+                  AppButton(
                     'End Sleep Now',
+                    tone: ButtonTone.primary,
                     onPressed: () => saveInBackground(
                       context,
                       store.save(
@@ -170,97 +172,84 @@ class _Timers extends StatelessWidget {
     final latest = sleeps?.firstOrNull;
     final wokeAt = latest is SleepEntry ? latest.end : null;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = (constraints.maxWidth - 8) / 2;
-        Widget tile(String label, String Function(DateTime now) value) =>
-            SizedBox(
-              width: width,
-              child: _TimerTile(label: label, value: value),
-            );
-
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            if (settings.sleep.isAddable) ...[
-              tile(
-                ongoing == null ? 'Time Awake' : 'Time Asleep',
-                (now) => sleeps == null
-                    ? 'Loading...'
-                    : _since(ongoing?.start ?? wokeAt, now, 'sleep'),
+    final tiles = [
+      if (settings.sleep.isAddable) ...[
+        _TimerTile(
+          label: ongoing == null ? 'Time Awake' : 'Time Asleep',
+          value: (now) => sleeps == null
+              ? 'Loading...'
+              : _since(ongoing?.start ?? wokeAt, now, 'sleep'),
+        ),
+        _TimerTile(
+          label: 'Sleep Time (${hourLabel(settings.dayStartHour)}+)',
+          value: (now) => sleeps == null
+              ? 'Loading...'
+              : elapsed(napTime(sleeps!, now, ready.clock, settings)),
+        ),
+      ],
+      _diaper('Last Pee', 'pee', (kind) => kind.hasPee),
+      _diaper('Last Poo', 'poo', (kind) => kind.hasPoo),
+      if (settings.anyBottleAddable)
+        _single('Feed', 'Last Bottle', 'bottles', settings.nextFeedHours),
+      if (settings.solids.isAddable)
+        _single('Solids', 'Last Solids Session', 'solids', null),
+      if (settings.pumping.isAddable)
+        _single('Pump', 'Last Pump', 'pumps', settings.nextPumpHours),
+    ];
+    // The border color shows through the gaps as lines between the tiles.
+    return Container(
+      decoration: BoxDecoration(
+        color: borderColor,
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        spacing: 1,
+        children: [
+          for (var i = 0; i < tiles.length; i += 2)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 1,
+                children: [
+                  for (final tile in tiles.skip(i).take(2))
+                    Expanded(child: tile),
+                ],
               ),
-              tile(
-                'Sleep Time (${hourLabel(settings.dayStartHour)}+)',
-                (now) => sleeps == null
-                    ? 'Loading...'
-                    : elapsed(napTime(sleeps!, now, ready.clock, settings)),
-              ),
-            ],
-            _LatestTile(
-              ready: ready,
-              type: 'Diaper',
-              count: 30,
-              tile: (entries) {
-                DateTime? last(bool Function(DiaperKind) matches) => entries
-                    ?.whereType<DiaperEntry>()
-                    .where((entry) => matches(entry.kind))
-                    .firstOrNull
-                    ?.start;
-                final pee = last((kind) => kind.hasPee);
-                final poo = last((kind) => kind.hasPoo);
-                return Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    tile(
-                      'Last Pee',
-                      (now) => entries == null
-                          ? 'Loading...'
-                          : _since(pee, now, 'pee'),
-                    ),
-                    tile(
-                      'Last Poo',
-                      (now) => entries == null
-                          ? 'Loading...'
-                          : _since(poo, now, 'poo'),
-                    ),
-                  ],
-                );
-              },
             ),
-            if (settings.anyBottleAddable)
-              _single(
-                'Feed',
-                'Last Bottle',
-                'bottles',
-                width,
-                settings.nextFeedHours,
-              ),
-            if (settings.solids.isAddable)
-              _single('Solids', 'Last Solids Session', 'solids', width, null),
-            if (settings.pumping.isAddable)
-              _single(
-                'Pump',
-                'Last Pump',
-                'pumps',
-                width,
-                settings.nextPumpHours,
-              ),
-          ],
-        );
-      },
+        ],
+      ),
     );
   }
 
   static String _since(DateTime? time, DateTime now, String what) =>
       time == null ? 'No $what recorded' : elapsed(now.difference(time));
 
+  Widget _diaper(
+    String label,
+    String what,
+    bool Function(DiaperKind) matches,
+  ) => _LatestTile(
+    ready: ready,
+    type: 'Diaper',
+    count: 30,
+    tile: (entries) {
+      final last = entries
+          ?.whereType<DiaperEntry>()
+          .where((entry) => matches(entry.kind))
+          .firstOrNull
+          ?.start;
+      return _TimerTile(
+        label: label,
+        value: (now) =>
+            entries == null ? 'Loading...' : _since(last, now, what),
+      );
+    },
+  );
+
   Widget _single(
     String type,
     String label,
     String what,
-    double width,
     double? intervalHours,
   ) => _LatestTile(
     ready: ready,
@@ -268,23 +257,20 @@ class _Timers extends StatelessWidget {
     count: 1,
     tile: (entries) {
       final last = entries?.firstOrNull?.start;
-      return SizedBox(
-        width: width,
-        child: _TimerTile(
-          label: label,
-          value: (now) =>
-              entries == null ? 'Loading...' : _since(last, now, what),
-          detail: last == null || intervalHours == null
-              ? null
-              : (now) => [
-                  'Next $what:',
-                  ...projectedTimes(
-                    last,
-                    intervalHours,
-                    now,
-                  ).map(ready.clock.time),
-                ].join('\n'),
-        ),
+      return _TimerTile(
+        label: label,
+        value: (now) =>
+            entries == null ? 'Loading...' : _since(last, now, what),
+        detail: last == null || intervalHours == null
+            ? null
+            : (now) => [
+                'Next $what:',
+                ...projectedTimes(
+                  last,
+                  intervalHours,
+                  now,
+                ).map(ready.clock.time),
+              ].join('\n'),
       );
     },
   );
@@ -321,38 +307,30 @@ class _TimerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(8),
-    decoration: cardDecoration(),
+    color: background,
+    padding: const EdgeInsets.all(12),
     child: EverySecond(
       builder: (_, now) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: mutedText,
-            ),
-          ),
-          const SizedBox(height: 4),
+          MicroLabel(label),
+          const SizedBox(height: 2),
           Text(
             value(now),
             style: const TextStyle(
-              fontFamily: monospaceFont,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: accentLight,
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
           if (detail != null)
             Text(
               detail!(now),
               style: const TextStyle(
-                fontFamily: monospaceFont,
                 fontSize: 12,
-                fontWeight: FontWeight.bold,
+                height: 1.5,
                 color: mutedText,
+                fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
         ],
@@ -378,7 +356,7 @@ class _VitaminD extends StatelessWidget {
         return Container(
           margin: const EdgeInsets.only(top: 12),
           padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
-          decoration: cardDecoration(),
+          decoration: boxDecoration,
           child: CheckRow(
             isGiven ? 'Vitamin D drop given' : 'Record Vitamin D drop',
             value: isGiven,

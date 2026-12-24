@@ -137,10 +137,7 @@ class _GraphsTabState extends State<GraphsTab> {
               ),
               const Padding(
                 padding: EdgeInsets.only(top: 18, bottom: 6),
-                child: Text(
-                  'Select Data to Plot:',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                ),
+                child: MicroLabel('Select Data to Plot'),
               ),
               for (final series in offered)
                 CheckRow(
@@ -151,20 +148,10 @@ class _GraphsTabState extends State<GraphsTab> {
                   ),
                 ),
               const SizedBox(height: 18),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF4CAF50),
-                  minimumSize: const Size.fromHeight(44),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  textStyle: const TextStyle(
-                    fontFamily: buttonFont,
-                    fontSize: 16,
-                  ),
-                ),
+              AppButton(
+                'Update Graph',
+                tone: ButtonTone.primary,
                 onPressed: () => _updateGraph(offered),
-                child: const Text('Update Graph'),
               ),
               if (_nothingPicked)
                 const StatusBox.error(
@@ -172,7 +159,7 @@ class _GraphsTabState extends State<GraphsTab> {
                 ),
               const SizedBox(height: 24),
               if (graph != null) _GraphCard(ready: widget.ready, graph: graph),
-              BevelButton(
+              AppButton(
                 _showsJson ? 'Hide JSON Data' : 'Show JSON Data',
                 fontSize: 15,
                 onPressed: () => setState(() => _showsJson = !_showsJson),
@@ -201,20 +188,10 @@ class _GraphCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       padding: const EdgeInsets.fromLTRB(8, 20, 15, 10),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(8),
-      ),
+      decoration: boxDecoration,
       child: Column(
         children: [
-          const Text(
-            'Baby Tracker Data',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: labelColor,
-            ),
-          ),
+          const MicroLabel('Baby Tracker Data'),
           const SizedBox(height: 12),
           Wrap(
             alignment: WrapAlignment.center,
@@ -226,17 +203,10 @@ class _GraphCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   spacing: 5,
                   children: [
-                    Container(
-                      width: 40,
-                      height: 13,
-                      decoration: BoxDecoration(
-                        color: series.color.withValues(alpha: 0.2),
-                        border: Border.all(color: series.color, width: 3),
-                      ),
-                    ),
+                    Container(width: 8, height: 8, color: series.color),
                     Text(
                       series.label(settings),
-                      style: const TextStyle(fontSize: 12, color: labelColor),
+                      style: const TextStyle(fontSize: 12, color: mutedText),
                     ),
                   ],
                 ),
@@ -290,8 +260,8 @@ class _GraphCard extends StatelessWidget {
     };
     final highest = values.values.expand((points) => points).reduce(max);
     final step = _roundStep(highest / 10);
-    const axisText = TextStyle(fontSize: 12, color: labelColor);
-    const gridLine = FlLine(color: Color(0x1FFFFFFF), strokeWidth: 1);
+    const axisText = TextStyle(fontSize: 11, color: faintText);
+    const gridLine = FlLine(color: borderColor, strokeWidth: 0.5);
 
     return LineChart(
       LineChartData(
@@ -303,13 +273,12 @@ class _GraphCard extends StatelessWidget {
           for (final MapEntry(key: series, value: points) in values.entries)
             LineChartBarData(
               color: series.color,
-              barWidth: 3,
+              barWidth: 1.5,
               dotData: FlDotData(
                 getDotPainter: (_, _, _, _) => FlDotCirclePainter(
-                  radius: 3,
-                  color: series.color.withValues(alpha: 0.2),
-                  strokeColor: series.color,
-                  strokeWidth: 1,
+                  radius: 1.5,
+                  color: series.color,
+                  strokeWidth: 0,
                 ),
               ),
               spots: [
@@ -320,9 +289,8 @@ class _GraphCard extends StatelessWidget {
         ],
         gridData: FlGridData(
           horizontalInterval: step,
-          verticalInterval: (dayCount / 11).ceilToDouble(),
+          drawVerticalLine: false,
           getDrawingHorizontalLine: (_) => gridLine,
-          getDrawingVerticalLine: (_) => gridLine,
         ),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(),
@@ -376,14 +344,15 @@ class _GraphCard extends StatelessWidget {
             fitInsideHorizontally: true,
             fitInsideVertically: true,
             maxContentWidth: 220,
-            getTooltipColor: (_) => const Color(0xE6000000),
+            tooltipBorderRadius: BorderRadius.zero,
+            getTooltipColor: (_) => foreground,
             getTooltipItems: (spots) => [
               for (final (position, spot) in spots.indexed)
                 LineTooltipItem(
                   '${position == 0 ? '${FamilyClock.monthAndDay(days[spot.x.round()])}\n' : ''}'
                   '${graph.series[spot.barIndex].label(settings)}: '
                   '${graph.series[spot.barIndex].describe(spot.y)}',
-                  const TextStyle(color: Colors.white, fontSize: 12),
+                  const TextStyle(color: background, fontSize: 12),
                 ),
             ],
           ),
@@ -512,9 +481,9 @@ class _JsonViewState extends State<_JsonView> {
             for (final tab in _JsonTab.values)
               if (tab.isOffered(settings))
                 Expanded(
-                  child: BevelButton(
+                  child: AppButton(
                     tab.label,
-                    bevel: tab == _tab ? Bevel.selected : Bevel.plain,
+                    tone: tab == _tab ? ButtonTone.selected : ButtonTone.plain,
                     fontSize: 15,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     onPressed: () => setState(() => _tab = tab),
@@ -525,7 +494,7 @@ class _JsonViewState extends State<_JsonView> {
         const SizedBox(height: 10),
         Container(
           height: 400,
-          decoration: cardDecoration(radius: 0),
+          decoration: boxDecoration,
           child: LiveQuery<List<Entry>>(
             query: family.id ?? '',
             watch: () => context.read<AppState>().store.watchAll(family),
@@ -558,7 +527,7 @@ class _JsonViewState extends State<_JsonView> {
                     top: 10,
                     right: 20,
                     child: IntrinsicWidth(
-                      child: BevelButton(
+                      child: AppButton(
                         _copied ? 'Copied' : 'Copy',
                         fontSize: 13,
                         padding: const EdgeInsets.symmetric(

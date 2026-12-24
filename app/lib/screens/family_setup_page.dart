@@ -97,7 +97,7 @@ class _FamilySetupPageState extends State<FamilySetupPage> {
                     textCapitalization: TextCapitalization.characters,
                   ),
                 ),
-                BevelButton(
+                AppButton(
                   _joining ? 'Joining...' : 'Join',
                   onPressed: _joining ? null : _join,
                 ),

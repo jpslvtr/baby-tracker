@@ -86,7 +86,7 @@ class _LoadFailedPage extends StatelessWidget {
             const SizedBox(height: 16),
             SizedBox(
               width: 200,
-              child: BevelButton('Try again', onPressed: state.retry),
+              child: AppButton('Try again', onPressed: state.retry),
             ),
             TextButton(
               onPressed: state.auth.signOut,

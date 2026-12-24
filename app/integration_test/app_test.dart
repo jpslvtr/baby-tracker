@@ -51,19 +51,23 @@ void main() {
 
     Future<void> openPicker(String label) => tap(
       find.descendant(
-        of: find.widgetWithText(PickerField, '$label:'),
+        of: find.widgetWithText(PickerField, label.toUpperCase()),
         matching: find.byType(InkWell),
       ),
     );
     Future<void> tapText(String text) => tap(find.text(text));
     Finder field(String label) => find.descendant(
       of: find.ancestor(
-        of: find.text('$label:'),
+        of: find.text(label.toUpperCase()),
         matching: find.byType(LabeledField),
       ),
       matching: find.byType(TextField),
     );
-    Finder button(String label) => find.widgetWithText(BevelButton, label);
+    Finder stat(String label, String value) => find.descendant(
+      of: find.widgetWithText(StatRow, label),
+      matching: find.text(value),
+    );
+    Finder button(String label) => find.widgetWithText(AppButton, label);
 
     Future<void> type(String label, String text) async {
       await waitFor(field(label));
@@ -77,7 +81,7 @@ void main() {
       await tap(
         find.descendant(
           of: find.ancestor(
-            of: find.text('$label:'),
+            of: find.text(label.toUpperCase()),
             matching: find.byType(LabeledField),
           ),
           matching: find.byWidgetPredicate(
@@ -210,11 +214,11 @@ void main() {
     await openPicker('Start Time');
     await tapText('Done');
     await tap(button('Add Entry').last);
-    await waitFor(find.text('Time Asleep'));
+    await waitFor(find.text('TIME ASLEEP'));
     expect((await stored('Sleep'))['endTime'], isNull);
     await add('Sleep');
     await tapText('End Sleep Now');
-    await waitFor(find.text('Time Awake'));
+    await waitFor(find.text('TIME AWAKE'));
     expect((await stored('Sleep'))['endTime'], isA<Timestamp>());
 
     await tapText('Record Vitamin D drop');
@@ -232,7 +236,7 @@ void main() {
     // Filter, edit and delete.
     await tapText('Data');
     await waitFor(find.text('Yes'));
-    await waitFor(find.text('Total Milk Volume: 7.5 oz / 222 ml'));
+    await waitFor(stat('Total Milk Volume', '7.5 oz / 222 ml'));
     await choose('Filter by Type', 'Bottle - Formula');
     await scrollTo(find.textContaining('half asleep'));
     await tapText('Edit');
@@ -254,7 +258,7 @@ void main() {
     await waitFor(find.text('No entries match the selected filters.'));
     await choose('Filter by Type', 'All Types');
     await tapText('All Time');
-    await waitFor(find.text('Number of Feeds: 2'));
+    await waitFor(stat('Number of Feeds', '2'));
     await tapText('3 Days Ago');
     await waitFor(find.text('No entries found.'));
 
@@ -266,7 +270,7 @@ void main() {
       await tap(find.widgetWithText(CheckRow, label));
     }
     await tapText('Update Graph');
-    await waitFor(find.text('Baby Tracker Data'));
+    await waitFor(find.text('BABY TRACKER DATA'));
     await tapText('Show JSON Data');
     await waitFor(find.textContaining('"subType": "Breast Milk"'));
     await tapText('Diapers');
@@ -291,7 +295,7 @@ void main() {
     await type('Invite Code', code.data!.toLowerCase());
     await tapText('Join');
     await waitFor(find.text('Robin'));
-    expect(find.text('Last Pump'), findsNothing);
+    expect(find.text('LAST PUMP'), findsNothing);
     await add('Diaper');
     await tap(button('Add Entry').last);
     await waitFor(find.text('Entry added successfully!'));

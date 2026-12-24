@@ -175,8 +175,9 @@ class SettingsFormState extends State<SettingsForm> {
         }, (value) => _nextPump = value),
       _feature('Vitamin D', _vitaminD, (v) => _vitaminD = v),
       const SizedBox(height: 16),
-      BevelButton(
+      AppButton(
         _saving ? 'Saving...' : widget.saveLabel,
+        tone: ButtonTone.primary,
         onPressed: _saving ? null : _save,
       ),
     ],
@@ -222,10 +223,7 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 20, bottom: 4),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-    ),
+    child: Text(text, style: Theme.of(context).textTheme.titleLarge),
   );
 }
 

@@ -54,7 +54,7 @@ class _LoginPageState extends State<LoginPage> {
         child: Container(
           constraints: const BoxConstraints(maxWidth: 400),
           padding: const EdgeInsets.fromLTRB(28, 38, 28, 10),
-          decoration: panelDecoration,
+          decoration: boxDecoration,
           child: AbsorbPointer(
             absorbing: _busy,
             child: Column(
@@ -63,16 +63,21 @@ class _LoginPageState extends State<LoginPage> {
                 const Text(
                   'Baby Tracker',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.3,
+                  ),
                 ),
                 const SizedBox(height: 15),
                 SignInWithAppleButton(
                   style: SignInWithAppleButtonStyle.white,
                   height: 48,
+                  borderRadius: BorderRadius.zero,
                   onPressed: () => _run((auth) => auth.signInWithApple()),
                 ),
                 const SizedBox(height: 12),
-                BevelButton(
+                AppButton(
                   'Sign in with Google',
                   onPressed: () => _run((auth) => auth.signInWithGoogle()),
                 ),
@@ -122,7 +127,7 @@ class _LoginPageState extends State<LoginPage> {
       ),
     ),
     const SizedBox(height: 4),
-    BevelButton(
+    AppButton(
       _creating ? 'Create account' : 'Sign in',
       onPressed: () => _run(
         (auth) => _creating

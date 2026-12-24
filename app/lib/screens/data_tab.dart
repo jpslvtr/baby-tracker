@@ -67,11 +67,6 @@ class _DataTabState extends State<DataTab> {
   late CalendarDay _to = widget.ready.clock.today;
   _Filter _filter = _Filter.all;
 
-  void _showDaysAgo(int days) => setState(() {
-    _from = widget.ready.clock.today.addDays(-days);
-    _to = _from;
-  });
-
   @override
   Widget build(BuildContext context) {
     final Ready(:family, :settings, :clock) = widget.ready;
@@ -144,20 +139,8 @@ class _DataTabState extends State<DataTab> {
               itemCount: rows.length,
               itemBuilder: (context, index) => switch (rows[index]) {
                 final CalendarDay day => Container(
-                  margin: const EdgeInsets.only(top: 14, bottom: 6),
-                  padding: const EdgeInsets.only(bottom: 6),
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: inputBorder, width: 2),
-                    ),
-                  ),
-                  child: Text(
-                    FamilyClock.longDay(day),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  margin: const EdgeInsets.only(top: 20, bottom: 8),
+                  child: MicroLabel(FamilyClock.longDay(day), color: mutedText),
                 ),
                 final Entry entry => _EntryCard(
                   key: ValueKey(entry.id),
@@ -186,7 +169,7 @@ class _DataTabState extends State<DataTab> {
               width: 45,
               child: Tooltip(
                 message: 'Previous week',
-                child: BevelButton(
+                child: AppButton(
                   '<',
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   onPressed: canGoBack
@@ -202,7 +185,7 @@ class _DataTabState extends State<DataTab> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -210,7 +193,7 @@ class _DataTabState extends State<DataTab> {
               width: 45,
               child: Tooltip(
                 message: 'Next week',
-                child: BevelButton(
+                child: AppButton(
                   '>',
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   onPressed: canGoForward
@@ -222,7 +205,7 @@ class _DataTabState extends State<DataTab> {
           ],
         ),
         const SizedBox(height: 12),
-        BevelButton(
+        AppButton(
           'Current Week',
           fontSize: 15,
           padding: const EdgeInsets.all(12),
@@ -235,18 +218,25 @@ class _DataTabState extends State<DataTab> {
     );
   }
 
-  Widget _quickFilter(String label, VoidCallback onPressed) => BevelButton(
+  Widget _quickFilter(
+    String label, {
+    required CalendarDay from,
+    required CalendarDay to,
+  }) => AppButton(
     label,
-    bevel: Bevel.accented,
+    tone: from == _from && to == _to ? ButtonTone.selected : ButtonTone.plain,
     fontSize: 12,
     padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-    onPressed: onPressed,
+    onPressed: () => setState(() {
+      _from = from;
+      _to = to;
+    }),
   );
 
   Widget _filters(FamilySettings settings, CalendarDay today, _Filter filter) =>
       Container(
         padding: const EdgeInsets.all(12),
-        decoration: cardDecoration(),
+        decoration: boxDecoration,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -262,19 +252,17 @@ class _DataTabState extends State<DataTab> {
                     '3 Days Ago',
                   ].indexed)
                     Expanded(
-                      child: _quickFilter(label, () => _showDaysAgo(days)),
+                      child: _quickFilter(
+                        label,
+                        from: today.addDays(-days),
+                        to: today.addDays(-days),
+                      ),
                     ),
                 ],
               ),
             ),
             const SizedBox(height: 6),
-            _quickFilter(
-              'All Time',
-              () => setState(() {
-                _from = settings.birthDate;
-                _to = today;
-              }),
-            ),
+            _quickFilter('All Time', from: settings.birthDate, to: today),
             PickerField(
               label: 'Start Date',
               value: FamilyClock.fieldDay(_from),
@@ -336,56 +324,45 @@ class _StatGroup extends StatelessWidget {
   const _StatGroup(this.title, this.lines, {this.smallPrint});
 
   final String title;
-  final List<String> lines;
+  final List<(String label, String value)> lines;
   final String? smallPrint;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 12),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            color: labelColor,
-          ),
-        ),
-        const SizedBox(height: 4),
-        for (final line in lines)
-          Text(
-            line,
-            style: const TextStyle(fontSize: 12, height: 1.5, color: mutedText),
-          ),
+        MicroLabel(title),
+        const SizedBox(height: 2),
+        for (final (label, value) in lines) StatRow(label, value),
         if (smallPrint != null) _SmallPrint(smallPrint!),
       ],
     ),
   );
 }
 
-List<String> _feedLines(Totals totals, FamilySettings settings) => [
+List<(String, String)> _feedLines(Totals totals, FamilySettings settings) => [
   if (settings.anyBottleVisible || settings.solids.isVisible)
-    'Number of Feeds: ${totals.feeds}',
+    ('Number of Feeds', '${totals.feeds}'),
   if (settings.breastMilk.showsStat(totals.breastMilkOz))
-    'Breast Milk: ${Volume(totals.breastMilkOz, VolumeUnit.oz).label}',
+    ('Breast Milk', Volume(totals.breastMilkOz, VolumeUnit.oz).label),
   if (settings.formula.showsStat(totals.formulaOz))
-    'Formula: ${Volume(totals.formulaOz, VolumeUnit.oz).label}',
+    ('Formula', Volume(totals.formulaOz, VolumeUnit.oz).label),
   if (settings.anyBottleVisible)
-    'Total Milk Volume: ${Volume(totals.milkOz, VolumeUnit.oz).label}',
+    ('Total Milk Volume', Volume(totals.milkOz, VolumeUnit.oz).label),
   if (settings.solids.showsStat(totals.solids))
-    'Solid Sessions: ${totals.solids}',
+    ('Solid Sessions', '${totals.solids}'),
 ];
 
-List<String> _diaperLines(Totals totals) => [
-  'Pee: ${totals.pee}',
-  'Poo: ${totals.poo}',
+List<(String, String)> _diaperLines(Totals totals) => [
+  ('Pee', '${totals.pee}'),
+  ('Poo', '${totals.poo}'),
 ];
 
-List<String> _pumpLines(Totals totals) => [
-  'Total volume: ${Volume(totals.pumpedOz, VolumeUnit.oz).label}',
-  'Number of sessions: ${totals.pumps}',
+List<(String, String)> _pumpLines(Totals totals) => [
+  ('Total volume', Volume(totals.pumpedOz, VolumeUnit.oz).label),
+  ('Number of sessions', '${totals.pumps}'),
 ];
 
 class _WeekCards extends StatelessWidget {
@@ -450,12 +427,9 @@ class _WeekCards extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minWidth: 140),
       padding: const EdgeInsets.all(10),
-      decoration: isToday
-          ? BoxDecoration(
-              color: accentBackground,
-              border: Border.all(color: accent, width: 3),
-            )
-          : cardDecoration(radius: 0),
+      decoration: BoxDecoration(
+        border: Border.all(color: isToday ? foreground : borderColor),
+      ),
       child: IntrinsicWidth(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -469,10 +443,10 @@ class _WeekCards extends StatelessWidget {
                 '${FamilyClock.weekday(day)}\n${day.month}/${day.day}',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 15,
-                  height: 1.25,
-                  fontWeight: FontWeight.bold,
-                  color: isToday ? accentLight : foreground,
+                  fontSize: 14,
+                  height: 1.35,
+                  fontWeight: FontWeight.w600,
+                  color: isToday ? foreground : mutedText,
                 ),
               ),
             ),
@@ -481,12 +455,9 @@ class _WeekCards extends StatelessWidget {
               Text(
                 gotVitaminD ? 'Yes' : 'No',
                 style: TextStyle(
-                  fontSize: 12,
-                  height: 1.5,
-                  fontWeight: FontWeight.bold,
-                  color: gotVitaminD
-                      ? const Color(0xFF4CAF50)
-                      : const Color(0xFFF44336),
+                  fontSize: 13,
+                  height: 1.55,
+                  color: gotVitaminD ? successColor : errorColor,
                 ),
               ),
             ],
@@ -497,7 +468,7 @@ class _WeekCards extends StatelessWidget {
             if (settings.sleep.showsStat(sleep.inSeconds))
               _StatGroup(
                 'Sleep',
-                ['Total: ${hoursAndMinutes(sleep)}'],
+                [('Total', hoursAndMinutes(sleep))],
                 smallPrint:
                     '${FamilyClock.weekday(day.addDays(-1))} '
                     '${hourLabel(settings.nightStartHour)} - '
@@ -622,8 +593,8 @@ class _Summary extends StatelessWidget {
         _StatGroup(
           'Sleep',
           [
-            'Total Sleep: ${hoursAndMinutes(_totalSleep())}',
-            'Number of Sleeps: ${totals.sleeps}',
+            ('Total Sleep', hoursAndMinutes(_totalSleep())),
+            ('Number of Sleeps', '${totals.sleeps}'),
           ],
           smallPrint:
               'prev day ${hourLabel(settings.nightStartHour)} - '
@@ -633,24 +604,11 @@ class _Summary extends StatelessWidget {
     if (groups.isEmpty) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: accentBackground,
-        border: Border.all(color: accent, width: 2),
-        borderRadius: BorderRadius.circular(4),
-      ),
+      decoration: boxDecoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.only(bottom: 8),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: accent)),
-            ),
-            child: const Text(
-              'Summary',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-            ),
-          ),
+          const MicroLabel('Summary', color: foreground),
           ...groups,
         ],
       ),
@@ -695,12 +653,14 @@ class _EntryCard extends StatelessWidget {
     color: mutedText,
   );
 
-  Color get _color => switch (entry) {
-    BottleEntry() || BreastFeedEntry() => const Color(0xFF22323F),
-    DiaperEntry() => const Color(0xFF3A2C20),
-    PumpEntry() => const Color(0xFF2E2740),
-    SolidsEntry() => const Color(0xFF38301F),
-    SleepEntry() => const Color(0xFF213425),
+  /// The same colors as the graphs, so a type is easy to spot in the list.
+  Color get _typeColor => switch (entry) {
+    BottleEntry(kind: MilkKind.formula) => const Color(0xFF2196F3),
+    BottleEntry() || BreastFeedEntry() => const Color(0xFF4CAF50),
+    DiaperEntry() => const Color(0xFFFF9800),
+    PumpEntry() => const Color(0xFFE91E63),
+    SolidsEntry() => const Color(0xFFFFEB3B),
+    SleepEntry() => const Color(0xFF00897B),
   };
 
   List<String> get _details => switch (entry) {
@@ -796,20 +756,22 @@ class _EntryCard extends StatelessWidget {
     final entry = this.entry;
     final notes = entry.notes.trim();
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.all(8),
-      decoration: cardDecoration(color: _color, radius: 0),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: boxDecoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              Container(width: 8, height: 8, color: _typeColor),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   entry.title,
                   style: const TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -826,7 +788,7 @@ class _EntryCard extends StatelessWidget {
               margin: const EdgeInsets.only(top: 5),
               padding: const EdgeInsets.all(6),
               decoration: const BoxDecoration(
-                border: Border(left: BorderSide(color: faintText, width: 3)),
+                border: Border(left: BorderSide(color: faintText)),
               ),
               child: Text(
                 notes,
@@ -847,7 +809,7 @@ class _EntryCard extends StatelessWidget {
                 ('Delete', _delete),
               ])
                 Expanded(
-                  child: BevelButton(
+                  child: AppButton(
                     label,
                     fontSize: 13,
                     padding: const EdgeInsets.symmetric(vertical: 7),

@@ -304,8 +304,7 @@ class _EntryFormState extends State<EntryForm> {
                   margin: const EdgeInsets.only(bottom: 5),
                   padding: const EdgeInsets.fromLTRB(8, 5, 5, 5),
                   decoration: const BoxDecoration(
-                    color: panelColor,
-                    border: Border(left: BorderSide(color: accent, width: 3)),
+                    border: Border(left: BorderSide(color: faintText)),
                   ),
                   child: Text(
                     'Type: $_brand',
@@ -321,7 +320,6 @@ class _EntryFormState extends State<EntryForm> {
                 minLines: 3,
                 maxLines: 6,
                 textCapitalization: TextCapitalization.sentences,
-                style: const TextStyle(fontFamily: monospaceFont, fontSize: 14),
                 decoration: const InputDecoration(
                   hintText: 'Optional notes...',
                 ),
@@ -331,13 +329,19 @@ class _EntryFormState extends State<EntryForm> {
         ),
         const SizedBox(height: 6),
         if (onCancel == null)
-          BevelButton('Add Entry', onPressed: _submit)
+          AppButton('Add Entry', tone: ButtonTone.primary, onPressed: _submit)
         else
           Row(
             spacing: 8,
             children: [
-              Expanded(child: BevelButton('Save', onPressed: _submit)),
-              Expanded(child: BevelButton('Cancel', onPressed: onCancel)),
+              Expanded(
+                child: AppButton(
+                  'Save',
+                  tone: ButtonTone.primary,
+                  onPressed: _submit,
+                ),
+              ),
+              Expanded(child: AppButton('Cancel', onPressed: onCancel)),
             ],
           ),
         if (_problem != null) StatusBox.error(_problem!),

@@ -65,9 +65,11 @@ class _HomePageState extends State<HomePage> {
                     'Graphs',
                   ].indexed)
                     Expanded(
-                      child: BevelButton(
+                      child: AppButton(
                         label,
-                        bevel: tab == _tab ? Bevel.selected : Bevel.plain,
+                        tone: tab == _tab
+                            ? ButtonTone.selected
+                            : ButtonTone.plain,
                         fontSize: 15,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         onPressed: () => setState(() {
@@ -117,14 +119,18 @@ class _Header extends StatelessWidget {
           child: Text(
             name.isEmpty ? 'Baby Tracker' : name,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.3,
+            ),
           ),
         ),
         _ZoneMenu(familyZone: ready.settings.timeZone),
         const SizedBox(width: 8),
         SizedBox.square(
           dimension: 40,
-          child: BevelButton.icon(
+          child: AppButton.icon(
             'Settings',
             icon: Icons.settings,
             onPressed: () => Navigator.push(
@@ -173,10 +179,10 @@ class _ZoneMenu extends StatelessWidget {
         constraints: const BoxConstraints(minWidth: 66),
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: Bevel.plain.decoration(),
+        decoration: boxDecoration,
         child: Text(
           zoneAbbreviation(shown),
-          style: const TextStyle(fontSize: 16, color: foreground),
+          style: const TextStyle(fontSize: 14, color: mutedText),
         ),
       ),
     );

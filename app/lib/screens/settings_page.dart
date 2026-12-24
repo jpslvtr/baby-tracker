@@ -94,7 +94,7 @@ class SettingsPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (stage.family.canInvite)
-                BevelButton(
+                AppButton(
                   'Invite a family member',
                   onPressed: () => _invite(context, stage),
                 ),

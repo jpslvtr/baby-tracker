@@ -2,60 +2,52 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// A raised edge, as browsers draw the website's buttons.
-enum Bevel {
-  plain(Color(0xFF3A3A3A), Color(0xFF909090), Colors.black),
-  selected(Color(0xFF555555), Colors.black, Color(0xFFAEAEAE)),
-  accented(accent, Color(0xFF54A3FF), Color(0xFF2E5A8C)),
-  disabled(panelColor, Color(0xFF909090), Colors.black);
+enum ButtonTone {
+  plain(null, borderColor, mutedText),
+  selected(null, foreground, foreground),
 
-  const Bevel(this.fill, this.topLeft, this.bottomRight);
-  final Color fill;
-  final Color topLeft;
-  final Color bottomRight;
+  /// The one main action on a screen.
+  primary(foreground, foreground, background),
+  disabled(null, borderColor, disabledText);
 
-  BoxDecoration decoration({bool pressed = false}) {
-    final near = BorderSide(color: pressed ? bottomRight : topLeft, width: 2);
-    final far = BorderSide(color: pressed ? topLeft : bottomRight, width: 2);
-    return BoxDecoration(
-      color: fill,
-      border: Border(top: near, left: near, bottom: far, right: far),
-    );
-  }
+  const ButtonTone(this.fill, this.border, this.text);
+  final Color? fill;
+  final Color border;
+  final Color text;
 }
 
-class BevelButton extends StatefulWidget {
-  const BevelButton(
+class AppButton extends StatefulWidget {
+  const AppButton(
     this.label, {
     super.key,
     required this.onPressed,
-    this.bevel = Bevel.plain,
+    this.tone = ButtonTone.plain,
     this.fontSize = 16,
     this.padding = const EdgeInsets.symmetric(vertical: 13, horizontal: 14),
   }) : icon = null;
 
   /// [label] is read aloud but not shown.
-  const BevelButton.icon(
+  const AppButton.icon(
     this.label, {
     super.key,
     required IconData this.icon,
     required this.onPressed,
-  }) : bevel = Bevel.plain,
+  }) : tone = ButtonTone.plain,
        fontSize = 16,
        padding = const EdgeInsets.all(8);
 
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
-  final Bevel bevel;
+  final ButtonTone tone;
   final double fontSize;
   final EdgeInsets padding;
 
   @override
-  State<BevelButton> createState() => _BevelButtonState();
+  State<AppButton> createState() => _AppButtonState();
 }
 
-class _BevelButtonState extends State<BevelButton> {
+class _AppButtonState extends State<AppButton> {
   bool _pressed = false;
 
   void _setPressed(bool pressed) => setState(() => _pressed = pressed);
@@ -63,10 +55,12 @@ class _BevelButtonState extends State<BevelButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
+    final tone = enabled ? widget.tone : ButtonTone.disabled;
+    final text = _pressed && tone.fill == null ? foreground : tone.text;
     return Semantics(
       button: true,
       enabled: enabled,
-      selected: widget.bevel == Bevel.selected,
+      selected: widget.tone == ButtonTone.selected,
       label: widget.label,
       onTap: widget.onPressed,
       excludeSemantics: true,
@@ -79,25 +73,81 @@ class _BevelButtonState extends State<BevelButton> {
         child: Container(
           alignment: Alignment.center,
           padding: widget.padding,
-          decoration: (enabled ? widget.bevel : Bevel.disabled).decoration(
-            pressed: _pressed,
+          decoration: BoxDecoration(
+            color: _pressed && tone.fill != null ? mutedText : tone.fill,
+            border: Border.all(
+              color: _pressed && tone.fill == null ? faintText : tone.border,
+            ),
           ),
           child: widget.icon != null
-              ? Icon(widget.icon, size: 20, color: foreground)
+              ? Icon(widget.icon, size: 18, color: text)
               : Text(
                   widget.label,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontFamily: buttonFont,
                     fontSize: widget.fontSize,
+                    fontWeight: tone.fill == null ? null : FontWeight.w600,
                     height: 1.2,
-                    color: enabled ? foreground : const Color(0xFF666666),
+                    color: text,
                   ),
                 ),
         ),
       ),
     );
   }
+}
+
+/// A small uppercase heading. Screen readers get the text as written.
+class MicroLabel extends StatelessWidget {
+  const MicroLabel(this.text, {super.key, this.color = faintText});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text.toUpperCase(),
+    semanticsLabel: text,
+    style: TextStyle(
+      fontSize: 11,
+      height: 1.5,
+      letterSpacing: 0.5,
+      color: color,
+    ),
+  );
+}
+
+/// A name on the left and its value on the right.
+class StatRow extends StatelessWidget {
+  const StatRow(this.label, this.value, {super.key});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      spacing: 16,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 13, height: 1.55, color: mutedText),
+        ),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.55,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// A control with its label above it.
@@ -113,16 +163,7 @@ class LabeledField extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ExcludeSemantics(
-          child: Text(
-            '$label:',
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: labelColor,
-            ),
-          ),
-        ),
+        ExcludeSemantics(child: MicroLabel(label)),
         const SizedBox(height: 5),
         Semantics(label: label, child: child),
       ],
@@ -148,13 +189,13 @@ class Select<T> extends StatelessWidget {
     key: ValueKey(value),
     initialValue: value,
     isExpanded: true,
-    icon: const SizedBox.shrink(),
-    iconSize: 0,
+    icon: const Icon(Icons.expand_more, color: faintText),
+    iconSize: 18,
     decoration: const InputDecoration(
       contentPadding: EdgeInsets.symmetric(vertical: 12, horizontal: 9),
     ),
-    borderRadius: BorderRadius.circular(12),
-    dropdownColor: cardColor,
+    borderRadius: BorderRadius.zero,
+    dropdownColor: surface,
     items: [
       for (final option in options.entries)
         DropdownMenuItem(
@@ -190,10 +231,7 @@ class PickerField extends StatelessWidget {
         onTap: onTap,
         child: Container(
           height: 46,
-          decoration: BoxDecoration(
-            color: inputColor,
-            border: Border.all(color: inputBorder),
-          ),
+          decoration: boxDecoration,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -242,23 +280,17 @@ class CheckRow extends StatelessWidget {
                 value: value,
                 onChanged: onChanged == null ? null : (on) => onChanged!(on!),
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                side: const BorderSide(color: faintText, width: 1.5),
-                activeColor: const Color(0xFF0A84FF),
-                fillColor: WidgetStateProperty.resolveWith(
-                  (states) => states.contains(WidgetState.selected)
-                      ? const Color(0xFF0A84FF)
-                      : Colors.black,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(5),
-                ),
+                side: const BorderSide(color: faintText),
+                activeColor: foreground,
+                checkColor: background,
+                shape: const RoundedRectangleBorder(),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(fontSize: 14, color: labelColor),
+                style: const TextStyle(fontSize: 14, color: mutedText),
               ),
             ),
           ],
@@ -270,19 +302,11 @@ class CheckRow extends StatelessWidget {
 
 /// The result of an action, shown where it happened.
 class StatusBox extends StatelessWidget {
-  const StatusBox.success(this.message, {super.key})
-    : _text = const Color(0xFF6CC070),
-      _fill = const Color(0xFF1A3320),
-      _border = const Color(0xFF2E7D32);
-  const StatusBox.error(this.message, {super.key})
-    : _text = errorText,
-      _fill = const Color(0xFF4A1F1F),
-      _border = const Color(0xFFC0392B);
+  const StatusBox.success(this.message, {super.key}) : _color = successColor;
+  const StatusBox.error(this.message, {super.key}) : _color = errorColor;
 
   final String message;
-  final Color _text;
-  final Color _fill;
-  final Color _border;
+  final Color _color;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -291,24 +315,10 @@ class StatusBox extends StatelessWidget {
       width: double.infinity,
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: _fill,
-        border: Border.all(color: _border),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(message, style: TextStyle(fontSize: 16, color: _text)),
+      decoration: BoxDecoration(border: Border.all(color: _color)),
+      child: Text(message, style: TextStyle(fontSize: 14, color: _color)),
     ),
   );
 }
 
-final panelDecoration = BoxDecoration(
-  color: panelColor,
-  border: Border.all(color: borderColor, width: 2),
-);
-
-BoxDecoration cardDecoration({Color color = cardColor, double radius = 4}) =>
-    BoxDecoration(
-      color: color,
-      border: Border.all(color: borderColor),
-      borderRadius: BorderRadius.circular(radius),
-    );
+final boxDecoration = BoxDecoration(border: Border.all(color: borderColor));

@@ -3,9 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../theme.dart';
-import 'controls.dart';
 
-/// A tab's content in one bordered panel, with the page footer below it.
+/// A tab's scrolling content, with the page footer below it.
 class TabPanel extends StatelessWidget {
   const TabPanel({super.key, required this.slivers});
 
@@ -17,13 +16,7 @@ class TabPanel extends StatelessWidget {
     slivers: [
       SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        sliver: DecoratedSliver(
-          decoration: panelDecoration,
-          sliver: SliverPadding(
-            padding: const EdgeInsets.fromLTRB(14, 7, 14, 14),
-            sliver: SliverMainAxisGroup(slivers: slivers),
-          ),
-        ),
+        sliver: SliverMainAxisGroup(slivers: slivers),
       ),
       SliverToBoxAdapter(
         child: SafeArea(

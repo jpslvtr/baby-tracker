@@ -1,88 +1,77 @@
 import 'package:flutter/material.dart';
 
-// The website's colors, from styles.css.
-const background = Color(0xFF1E1E1E);
-const panelColor = Color(0xFF2A2A2A);
-const cardColor = Color(0xFF333333);
+// One scale of grays, so that color is left to mean something: an entry's
+// type, a line on a graph, or whether something worked.
+const background = Color(0xFF111111);
+const surface = Color(0xFF1A1A1A);
 const foreground = Color(0xFFEEEEEE);
 const mutedText = Color(0xFFAAAAAA);
 const faintText = Color(0xFF888888);
-const labelColor = Color(0xFFCCCCCC);
-const borderColor = Color(0xFF3A3A3A);
-const inputColor = Color(0xFF262626);
-const inputBorder = Color(0xFF555555);
-const accent = Color(0xFF4A90E2);
-const accentLight = Color(0xFF5A9FD4);
-const accentBackground = Color(0xFF1C2E3F);
-const errorText = Color(0xFFFF6B6B);
+const disabledText = Color(0xFF555555);
+const borderColor = Color(0xFF333333);
+const successColor = Color(0xFF6CC070);
+const errorColor = Color(0xFFFF6B6B);
 
-const buttonFont = '.AppleSystemUIFont';
 const monospaceFont = 'Menlo';
+
+const _titleStyle = TextStyle(
+  fontSize: 18,
+  fontWeight: FontWeight.w600,
+  letterSpacing: -0.3,
+  color: foreground,
+);
 
 OutlineInputBorder _inputOutline(Color color) => OutlineInputBorder(
   borderRadius: BorderRadius.zero,
   borderSide: BorderSide(color: color),
 );
 
-// Material spaces letters and lines out more than browsers do.
-const _tight = TextStyle(letterSpacing: 0, height: 1.2);
-
-const _square = RoundedRectangleBorder(
-  side: BorderSide(color: borderColor, width: 2),
-);
+const _square = RoundedRectangleBorder(side: BorderSide(color: borderColor));
 
 final appTheme = ThemeData(
-  fontFamily: 'Arial',
   textTheme: const TextTheme(
-    titleLarge: _tight,
-    titleMedium: _tight,
-    bodyLarge: _tight,
-    bodyMedium: _tight,
-    labelLarge: _tight,
+    titleLarge: _titleStyle,
+    titleMedium: TextStyle(letterSpacing: 0, height: 1.2),
+    bodyLarge: TextStyle(letterSpacing: 0, height: 1.2),
+    bodyMedium: TextStyle(letterSpacing: 0, height: 1.4),
+    labelLarge: TextStyle(letterSpacing: 0, height: 1.2),
   ),
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: accent,
-    brightness: Brightness.dark,
-    primary: accent,
-    onPrimary: Colors.white,
+  colorScheme: const ColorScheme.dark(
+    primary: foreground,
+    onPrimary: background,
+    secondary: foreground,
+    onSecondary: background,
     surface: background,
     onSurface: foreground,
-    error: errorText,
+    error: errorColor,
   ),
+  scaffoldBackgroundColor: background,
   appBarTheme: const AppBarTheme(
     backgroundColor: background,
     scrolledUnderElevation: 0,
-    titleTextStyle: TextStyle(
-      fontFamily: 'Arial',
-      fontSize: 20,
-      fontWeight: FontWeight.bold,
-      color: foreground,
-    ),
+    titleTextStyle: _titleStyle,
   ),
   dialogTheme: const DialogThemeData(
     backgroundColor: background,
     shape: _square,
-    titleTextStyle: TextStyle(
-      fontFamily: 'Arial',
-      fontSize: 18,
-      fontWeight: FontWeight.bold,
-      color: foreground,
-    ),
+    titleTextStyle: _titleStyle,
   ),
   bottomSheetTheme: const BottomSheetThemeData(
-    backgroundColor: panelColor,
+    backgroundColor: surface,
     shape: _square,
   ),
-  popupMenuTheme: const PopupMenuThemeData(color: cardColor),
-  dividerTheme: const DividerThemeData(color: borderColor, thickness: 2),
+  popupMenuTheme: const PopupMenuThemeData(color: surface, shape: _square),
+  snackBarTheme: const SnackBarThemeData(
+    backgroundColor: foreground,
+    contentTextStyle: TextStyle(fontSize: 14, color: background),
+  ),
+  dividerTheme: const DividerThemeData(color: borderColor, thickness: 1),
   inputDecorationTheme: InputDecorationTheme(
     isDense: true,
-    filled: true,
-    fillColor: inputColor,
     hintStyle: const TextStyle(color: faintText),
     contentPadding: const EdgeInsets.all(13),
-    border: _inputOutline(inputBorder),
-    enabledBorder: _inputOutline(inputBorder),
-    focusedBorder: _inputOutline(accent),
+    border: _inputOutline(borderColor),
+    enabledBorder: _inputOutline(borderColor),
+    focusedBorder: _inputOutline(foreground),
   ),
 );
