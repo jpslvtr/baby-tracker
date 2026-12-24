@@ -2,6 +2,7 @@ import 'package:babytracker/models/entry.dart';
 import 'package:babytracker/models/family_settings.dart';
 import 'package:babytracker/services/family_clock.dart';
 import 'package:babytracker/services/stats.dart';
+import 'package:babytracker/services/tracked.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest_10y.dart' as zones;
 
@@ -15,6 +16,45 @@ void main() {
   );
   DateTime at(int month, int day, int hour, [int minute = 0]) => clock
       .instantAt(CalendarDay(2026, month, day), hour: hour, minute: minute);
+
+  test('widgets time what the app times', () {
+    final now = DateTime.utc(2026, 1, 2, 12);
+    DateTime ago(int hours) => now.subtract(Duration(hours: hours));
+    DiaperEntry diaper(int hours, DiaperKind kind) =>
+        DiaperEntry(start: ago(hours), kind: kind);
+
+    final diapers = [
+      diaper(1, DiaperKind.pee),
+      diaper(2, DiaperKind.mixed),
+      diaper(3, DiaperKind.poo),
+    ];
+    expect(Tracked.pee.latestIn(diapers).since, ago(1));
+    expect(Tracked.poo.latestIn(diapers).since, ago(2));
+    expect(Tracked.poo.latestIn([diapers.first]).since, isNull);
+    expect(Tracked.bottle.latestIn([]), (since: null, isOngoing: false));
+
+    expect(Tracked.sleep.latestIn([SleepEntry(start: ago(5), end: ago(4))]), (
+      since: ago(4),
+      isOngoing: false,
+    ));
+    expect(Tracked.sleep.latestIn([SleepEntry(start: ago(5))]), (
+      since: ago(5),
+      isOngoing: true,
+    ));
+
+    final settings = FamilySettings(
+      babyName: '',
+      birthDate: CalendarDay(2026, 1, 1),
+      timeZone: 'America/New_York',
+      pumping: FeatureState.archived,
+    );
+    expect(Tracked.shownFor(settings), [
+      Tracked.sleep,
+      Tracked.pee,
+      Tracked.poo,
+      Tracked.bottle,
+    ]);
+  });
 
   test('the tracker is named after the baby', () {
     String titleFor(String name) => FamilySettings(

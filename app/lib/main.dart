@@ -13,6 +13,7 @@ import 'screens/home_page.dart';
 import 'screens/login_page.dart';
 import 'services/auth_service.dart';
 import 'services/family_store.dart';
+import 'services/home_widgets.dart';
 import 'theme.dart';
 import 'widgets/controls.dart';
 
@@ -28,15 +29,14 @@ Future<void> main() async {
     FirebaseFirestore.instance.useFirestoreEmulator('localhost', 8088);
   }
   final prefs = await SharedPreferences.getInstance();
+  final state = AppState(
+    AuthService(FirebaseAuth.instance),
+    FamilyStore(FirebaseFirestore.instance),
+    prefs,
+  );
+  HomeWidgets(state, usesEmulator: _useEmulator);
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AppState(
-        AuthService(FirebaseAuth.instance),
-        FamilyStore(FirebaseFirestore.instance),
-        prefs,
-      ),
-      child: const BabyTrackerApp(),
-    ),
+    ChangeNotifierProvider(create: (_) => state, child: const BabyTrackerApp()),
   );
 }
 

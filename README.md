@@ -161,9 +161,11 @@ The `app` folder has an iPhone app, written in Flutter, with the same tracking. 
 - The accounts on your list see the website's entries. Changes show up on both. The app asks for its settings the first time, since it cannot read `tracker.config.json`.
 - Anyone else can start their own family in the app and invite others with a code. Families cannot see each other or the website's data. This is off by default. Turn it on with setup option `5`, then run `npm run deploy:firestore`.
 
+It also has a Home Screen widget, on iOS 17 and later. The small size shows the time since one thing you choose, and the medium size shows them all. It updates when the app does, and checks for other people's entries about every 30 minutes.
+
 To build your own copy you need a Mac with Xcode, [Flutter](https://docs.flutter.dev/get-started) and an Apple Developer account:
 
-1. Change the bundle ID `com.park.babytracker` in `app/ios/Runner.xcodeproj` to your own.
+1. Change `com.park.babytracker` to your own bundle ID in `app/ios/Runner.xcodeproj`, both `.entitlements` files and `app/ios/Shared/TimeSinceStore.swift`. The widget's ID and app group are based on it.
 2. In Firebase, add an iOS app with that bundle ID and save its `GoogleService-Info.plist` in `app/ios/Runner`.
 3. Under Authentication > Sign-in method, turn on Apple and Email/Password. For Apple, add a Sign in with Apple key from your developer account, which the app needs to delete accounts fully.
 4. Create `app/ios/Flutter/Secrets.xcconfig`. The two Google values are in the plist:

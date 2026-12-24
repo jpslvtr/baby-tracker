@@ -14,14 +14,29 @@
 		70A1733DFA3C2B5A800480B3 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0157FA3D0DF4CEB8C79870F1 /* Pods_RunnerTests.framework */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
+		807544D64D454700782B2751 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 8252DA526D6EC192B259540B /* GoogleService-Info.plist */; };
+		82E88FFE873006CAF8312B0F /* TimeSinceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1186524AD2D8AF7CD33FFD24 /* TimeSinceStore.swift */; };
+		8EF12748B6115004E7B2F3ED /* EntryFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FB68A484382B2A2B18960F6 /* EntryFetcher.swift */; };
+		9238B0D750A0575BEB42140F /* TimeSinceWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8AFAF5C7748BDCCD9FA74627 /* TimeSinceWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		9DBAB1A298603E1387FB3718 /* TimeSinceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1186524AD2D8AF7CD33FFD24 /* TimeSinceStore.swift */; };
+		A7ADDF1F9D995A7A96CF66B3 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7E2C37BE55D885E409BA774A /* Foundation.framework */; };
 		B3DA2CCBF6A7228562C53084 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B2C6975391CA34233AD2469F /* PrivacyInfo.xcprivacy */; };
 		BD970FC775768A91CC22BA75 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 8252DA526D6EC192B259540B /* GoogleService-Info.plist */; };
+		CBF96029DEFFB5310246356B /* TimeSinceWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1D3C4E92A080879B415ACC0 /* TimeSinceWidget.swift */; };
+		DA2CF7008C933A9C982C76DE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7B2A9297261761F6F8097F36 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		1FD9FEF8BC8E38DDDB531D1C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F34179E0120F5B263A72E53B;
+			remoteInfo = TimeSinceWidget;
+		};
 		331C8085294A63A400263BE5 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
@@ -42,10 +57,23 @@
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AC66869B92D923D5F8CE4EFC /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				9238B0D750A0575BEB42140F /* TimeSinceWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		0157FA3D0DF4CEB8C79870F1 /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		0FB68A484382B2A2B18960F6 /* EntryFetcher.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EntryFetcher.swift; sourceTree = "<group>"; };
+		1186524AD2D8AF7CD33FFD24 /* TimeSinceStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimeSinceStore.swift; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		2864CDB739E4A2DC204A05A6 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
@@ -59,8 +87,11 @@
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+		7B2A9297261761F6F8097F36 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		7E2C37BE55D885E409BA774A /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		8252DA526D6EC192B259540B /* GoogleService-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		842F85A45E6D4D6755292F21 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
+		8AFAF5C7748BDCCD9FA74627 /* TimeSinceWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TimeSinceWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
 		97C146EE1CF9000F007C117D /* Runner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Runner.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -68,13 +99,25 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AE2E032A030D66D093490A08 /* TimeSinceWidget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = TimeSinceWidget.entitlements; sourceTree = "<group>"; };
 		B0529FC5918C0DD4C7227246 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		B2C6975391CA34233AD2469F /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C20730178EDE9B2FA776623C /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
+		C6A1AED5369CA5556BFE31C0 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		E1D3C4E92A080879B415ACC0 /* TimeSinceWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimeSinceWidget.swift; sourceTree = "<group>"; };
+		E54C65AC0D936029C8FBC3BA /* TimeSinceWidget.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = TimeSinceWidget.xcconfig; sourceTree = "<group>"; };
 		FEFA72F574FC5AB8E2C0E6B3 /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		595FCFC8E0BBFBBDC121AFD2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7ADDF1F9D995A7A96CF66B3 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		5AF5806F0EC65EC560235F99 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -99,6 +142,7 @@
 			children = (
 				6741417FDC5C7FA5A4FDCF8E /* Pods_Runner.framework */,
 				0157FA3D0DF4CEB8C79870F1 /* Pods_RunnerTests.framework */,
+				564E414B7B87C8D195D5B928 /* iOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -109,6 +153,14 @@
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
 			);
 			path = RunnerTests;
+			sourceTree = "<group>";
+		};
+		564E414B7B87C8D195D5B928 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				7E2C37BE55D885E409BA774A /* Foundation.framework */,
+			);
+			name = iOS;
 			sourceTree = "<group>";
 		};
 		9740EEB11CF90186004384FC /* Flutter */ = {
@@ -131,6 +183,8 @@
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				CD84957824E894C0C0432E76 /* Pods */,
 				0D53FBC58D9AC253569374BA /* Frameworks */,
+				BD6B75891900DA16288A2E9A /* Shared */,
+				ED346EC8B2A437BB73BA643B /* TimeSinceWidget */,
 			);
 			sourceTree = "<group>";
 		};
@@ -139,6 +193,7 @@
 			children = (
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
+				8AFAF5C7748BDCCD9FA74627 /* TimeSinceWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -162,6 +217,15 @@
 			path = Runner;
 			sourceTree = "<group>";
 		};
+		BD6B75891900DA16288A2E9A /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				1186524AD2D8AF7CD33FFD24 /* TimeSinceStore.swift */,
+			);
+			name = Shared;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		CD84957824E894C0C0432E76 /* Pods */ = {
 			isa = PBXGroup;
 			children = (
@@ -174,6 +238,20 @@
 			);
 			name = Pods;
 			path = Pods;
+			sourceTree = "<group>";
+		};
+		ED346EC8B2A437BB73BA643B /* TimeSinceWidget */ = {
+			isa = PBXGroup;
+			children = (
+				E1D3C4E92A080879B415ACC0 /* TimeSinceWidget.swift */,
+				0FB68A484382B2A2B18960F6 /* EntryFetcher.swift */,
+				7B2A9297261761F6F8097F36 /* Assets.xcassets */,
+				C6A1AED5369CA5556BFE31C0 /* Info.plist */,
+				AE2E032A030D66D093490A08 /* TimeSinceWidget.entitlements */,
+				E54C65AC0D936029C8FBC3BA /* TimeSinceWidget.xcconfig */,
+			);
+			name = TimeSinceWidget;
+			path = TimeSinceWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -208,6 +286,7 @@
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
+				AC66869B92D923D5F8CE4EFC /* Embed Foundation Extensions */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				5B13700644AE2D51B2D34295 /* [CP] Embed Pods Frameworks */,
 				30054A96CDF2F5BEB0EAF56D /* [CP] Copy Pods Resources */,
@@ -215,11 +294,29 @@
 			buildRules = (
 			);
 			dependencies = (
+				678446AD4AF503740E60169D /* PBXTargetDependency */,
 			);
 			name = Runner;
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
 			productType = "com.apple.product-type.application";
+		};
+		F34179E0120F5B263A72E53B /* TimeSinceWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F537745FD684A18AAA6BA2DA /* Build configuration list for PBXNativeTarget "TimeSinceWidget" */;
+			buildPhases = (
+				4CE16BEDAA9CA42EAAF2E30D /* Sources */,
+				595FCFC8E0BBFBBDC121AFD2 /* Frameworks */,
+				C81DA16EBD411AD8D295423E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TimeSinceWidget;
+			productName = TimeSinceWidget;
+			productReference = 8AFAF5C7748BDCCD9FA74627 /* TimeSinceWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -256,6 +353,7 @@
 			targets = (
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
+				F34179E0120F5B263A72E53B /* TimeSinceWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -278,6 +376,15 @@
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 				BD970FC775768A91CC22BA75 /* GoogleService-Info.plist in Resources */,
 				B3DA2CCBF6A7228562C53084 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C81DA16EBD411AD8D295423E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA2CF7008C933A9C982C76DE /* Assets.xcassets in Resources */,
+				807544D64D454700782B2751 /* GoogleService-Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -404,6 +511,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4CE16BEDAA9CA42EAAF2E30D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				82E88FFE873006CAF8312B0F /* TimeSinceStore.swift in Sources */,
+				CBF96029DEFFB5310246356B /* TimeSinceWidget.swift in Sources */,
+				8EF12748B6115004E7B2F3ED /* EntryFetcher.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		97C146EA1CF9000F007C117D /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -411,6 +528,7 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				9DBAB1A298603E1387FB3718 /* TimeSinceStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -421,6 +539,12 @@
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
 			targetProxy = 331C8085294A63A400263BE5 /* PBXContainerItemProxy */;
+		};
+		678446AD4AF503740E60169D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = TimeSinceWidget;
+			target = F34179E0120F5B263A72E53B /* TimeSinceWidget */;
+			targetProxy = 1FD9FEF8BC8E38DDDB531D1C /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -724,6 +848,86 @@
 			};
 			name = Release;
 		};
+		BAA71DA1951390D17E083ED1 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E54C65AC0D936029C8FBC3BA /* TimeSinceWidget.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = TimeSinceWidget/TimeSinceWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TimeSinceWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.park.babytracker.TimeSinceWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Profile;
+		};
+		C526012685D94F54BC080933 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E54C65AC0D936029C8FBC3BA /* TimeSinceWidget.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = TimeSinceWidget/TimeSinceWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TimeSinceWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.park.babytracker.TimeSinceWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C86EB7C9A5C40F3E71643018 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E54C65AC0D936029C8FBC3BA /* TimeSinceWidget.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = TimeSinceWidget/TimeSinceWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TimeSinceWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.park.babytracker.TimeSinceWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -753,6 +957,16 @@
 				97C147061CF9000F007C117D /* Debug */,
 				97C147071CF9000F007C117D /* Release */,
 				249021D4217E4FDB00AE95B9 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F537745FD684A18AAA6BA2DA /* Build configuration list for PBXNativeTarget "TimeSinceWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C526012685D94F54BC080933 /* Release */,
+				C86EB7C9A5C40F3E71643018 /* Debug */,
+				BAA71DA1951390D17E083ED1 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -9,6 +9,7 @@ import '../models/family_settings.dart';
 import '../services/family_clock.dart';
 import '../services/family_store.dart';
 import '../services/stats.dart';
+import '../services/tracked.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/controls.dart';
@@ -187,14 +188,24 @@ class _Timers extends StatelessWidget {
               : elapsed(napTime(sleeps!, now, ready.clock, settings)),
         ),
       ],
-      _diaper('Last Pee', 'pee', (kind) => kind.hasPee),
-      _diaper('Last Poo', 'poo', (kind) => kind.hasPoo),
+      _single(Tracked.pee, 'Last Pee', 'pee'),
+      _single(Tracked.poo, 'Last Poo', 'poo'),
       if (settings.anyBottleAddable)
-        _single('Feed', 'Last Bottle', 'bottles', settings.nextFeedHours),
+        _single(
+          Tracked.bottle,
+          'Last Bottle',
+          'bottles',
+          intervalHours: settings.nextFeedHours,
+        ),
       if (settings.solids.isAddable)
-        _single('Solids', 'Last Solids Session', 'solids', null),
+        _single(Tracked.solids, 'Last Solids Session', 'solids'),
       if (settings.pumping.isAddable)
-        _single('Pump', 'Last Pump', 'pumps', settings.nextPumpHours),
+        _single(
+          Tracked.pump,
+          'Last Pump',
+          'pumps',
+          intervalHours: settings.nextPumpHours,
+        ),
     ];
     // The border color shows through the gaps as lines between the tiles.
     return Container(
@@ -226,39 +237,16 @@ class _Timers extends StatelessWidget {
   static String _since(DateTime? time, DateTime now, String what) =>
       time == null ? 'No $what recorded' : elapsed(now.difference(time));
 
-  Widget _diaper(
-    String label,
-    String what,
-    bool Function(DiaperKind) matches,
-  ) => _LatestTile(
-    ready: ready,
-    type: 'Diaper',
-    count: 30,
-    tile: (entries) {
-      final last = entries
-          ?.whereType<DiaperEntry>()
-          .where((entry) => matches(entry.kind))
-          .firstOrNull
-          ?.start;
-      return _TimerTile(
-        label: label,
-        value: (now) =>
-            entries == null ? 'Loading...' : _since(last, now, what),
-      );
-    },
-  );
-
   Widget _single(
-    String type,
+    Tracked tracked,
     String label,
-    String what,
+    String what, {
     double? intervalHours,
-  ) => _LatestTile(
+  }) => _LatestTile(
     ready: ready,
-    type: type,
-    count: 1,
+    tracked: tracked,
     tile: (entries) {
-      final last = entries?.firstOrNull?.start;
+      final last = entries == null ? null : tracked.latestIn(entries).since;
       return _TimerTile(
         label: label,
         value: (now) =>
@@ -281,21 +269,22 @@ class _Timers extends StatelessWidget {
 class _LatestTile extends StatelessWidget {
   const _LatestTile({
     required this.ready,
-    required this.type,
-    required this.count,
+    required this.tracked,
     required this.tile,
   });
 
   final Ready ready;
-  final String type;
-  final int count;
+  final Tracked tracked;
   final Widget Function(List<Entry>? entries) tile;
 
   @override
   Widget build(BuildContext context) => LiveQuery<List<Entry>>(
-    query: (ready.family.id, type),
-    watch: () =>
-        context.read<AppState>().store.watchLatest(ready.family, type, count),
+    query: (ready.family.id, tracked),
+    watch: () => context.read<AppState>().store.watchLatest(
+      ready.family,
+      tracked.storedType,
+      tracked.count,
+    ),
     builder: (_, entries) => tile(entries),
   );
 }
