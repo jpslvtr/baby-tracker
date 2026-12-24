@@ -6,7 +6,7 @@ tracker.config.json
 firestore.rules
 .firebaserc
 .firebase/
-firebase-debug.log
+*-debug.log
 
 deploy.sh
 .DS_Store

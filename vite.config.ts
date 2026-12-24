@@ -12,7 +12,7 @@ function loadTrackerConfig() {
     return parseConfig(JSON.parse(readFileSync(configPath, 'utf8')));
 }
 
-const { allowedEmails: _serverOnly, ...clientConfig } = loadTrackerConfig();
+const { allowedEmails: _emails, iosApp: _iosApp, ...clientConfig } = loadTrackerConfig();
 
 export default defineConfig({
     base: clientConfig.basePath,
