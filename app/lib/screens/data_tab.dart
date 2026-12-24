@@ -528,20 +528,25 @@ class _DayStripState extends State<_DayStrip> {
   final _scroll = ScrollController();
   final _today = GlobalKey();
 
+  bool _movedByHand = false;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final today = _today.currentContext?.findRenderObject();
-      if (today != null) {
-        _scroll.position.ensureVisible(
-          today,
-          alignment: 0.5,
-          duration: const Duration(milliseconds: 300),
-        );
-      }
-    });
+    _centerToday();
   }
+
+  @override
+  void didUpdateWidget(_DayStrip old) {
+    super.didUpdateWidget(old);
+    // Cards widen as their entries arrive.
+    if (!_movedByHand) _centerToday();
+  }
+
+  void _centerToday() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final today = _today.currentContext?.findRenderObject();
+    if (today != null) _scroll.position.ensureVisible(today, alignment: 0.5);
+  });
 
   @override
   void dispose() {
@@ -550,22 +555,29 @@ class _DayStripState extends State<_DayStrip> {
   }
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    controller: _scroll,
-    scrollDirection: Axis.horizontal,
-    child: IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
-        children: [
-          for (final (index, card) in widget.cards.indexed)
-            index == widget.todayIndex
-                ? KeyedSubtree(key: _today, child: card)
-                : card,
-        ],
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollStartNotification>(
+        onNotification: (start) {
+          if (start.dragDetails != null) _movedByHand = true;
+          return false;
+        },
+        child: SingleChildScrollView(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                for (final (index, card) in widget.cards.indexed)
+                  index == widget.todayIndex
+                      ? KeyedSubtree(key: _today, child: card)
+                      : card,
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 class _Summary extends StatelessWidget {
