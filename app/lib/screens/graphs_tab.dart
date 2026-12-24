@@ -21,16 +21,19 @@ enum _Series {
   breastMilk('Bottle - Breast Milk', Color(0xFF4CAF50), 'oz'),
   formula('Bottle - Formula', Color(0xFF2196F3), 'oz'),
   milk('Bottle - All', Color(0xFF9C27B0), 'oz'),
-  pee('Diaper - Pee', Color(0xFFFFEB3B), null),
+  pee('Diaper - Pee', null, null),
   poo('Diaper - Poo', Color(0xFF795548), null),
   mixed('Diaper - Mixed', Color(0xFFFF9800), null),
   diapers('Diaper - All', Color(0xFF607D8B), null),
   pumped('Pump', Color(0xFFE91E63), 'oz'),
   sleep('Sleep', Color(0xFF00897B), 'hrs');
 
-  const _Series(this._name, this.color, this._unit);
+  const _Series(this._name, this._color, this._unit);
   final String _name;
-  final Color color;
+  final Color? _color;
+
+  /// Yellow differs between light and dark, so it is not listed above.
+  Color colorIn(Palette colors) => _color ?? colors.yellow;
 
   /// Null for plain counts.
   final String? _unit;
@@ -188,7 +191,7 @@ class _GraphCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       padding: const EdgeInsets.fromLTRB(8, 20, 15, 10),
-      decoration: boxDecoration,
+      decoration: context.colors.box,
       child: Column(
         children: [
           const MicroLabel('Baby Tracker Data'),
@@ -203,10 +206,17 @@ class _GraphCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   spacing: 5,
                   children: [
-                    Container(width: 8, height: 8, color: series.color),
+                    Container(
+                      width: 8,
+                      height: 8,
+                      color: series.colorIn(context.colors),
+                    ),
                     Text(
                       series.label(settings),
-                      style: const TextStyle(fontSize: 12, color: mutedText),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.colors.mutedText,
+                      ),
                     ),
                   ],
                 ),
@@ -218,9 +228,9 @@ class _GraphCard extends StatelessWidget {
             child: LiveQuery<List<Entry>>(
               query: (family.id, from, to),
               watch: () => store.watchBetween(family, from, to),
-              builder: (_, entries) => entries == null
+              builder: (context, entries) => entries == null
                   ? const Center(child: Text('Loading...'))
-                  : _chart(entries),
+                  : _chart(context, entries),
             ),
           ),
         ],
@@ -228,7 +238,7 @@ class _GraphCard extends StatelessWidget {
     );
   }
 
-  Widget _chart(List<Entry> entries) {
+  Widget _chart(BuildContext context, List<Entry> entries) {
     final Ready(:settings, :clock) = ready;
     final byDay = totalsByDay(entries, clock);
     final sleepsByDay = <CalendarDay, List<Entry>>{};
@@ -260,8 +270,8 @@ class _GraphCard extends StatelessWidget {
     };
     final highest = values.values.expand((points) => points).reduce(max);
     final step = _roundStep(highest / 10);
-    const axisText = TextStyle(fontSize: 11, color: faintText);
-    const gridLine = FlLine(color: borderColor, strokeWidth: 0.5);
+    final axisText = TextStyle(fontSize: 11, color: context.colors.faintText);
+    final gridLine = FlLine(color: context.colors.border, strokeWidth: 0.5);
 
     return LineChart(
       LineChartData(
@@ -272,12 +282,12 @@ class _GraphCard extends StatelessWidget {
         lineBarsData: [
           for (final MapEntry(key: series, value: points) in values.entries)
             LineChartBarData(
-              color: series.color,
+              color: series.colorIn(context.colors),
               barWidth: 1.5,
               dotData: FlDotData(
                 getDotPainter: (_, _, _, _) => FlDotCirclePainter(
                   radius: 1.5,
-                  color: series.color,
+                  color: series.colorIn(context.colors),
                   strokeWidth: 0,
                 ),
               ),
@@ -297,7 +307,7 @@ class _GraphCard extends StatelessWidget {
           rightTitles: const AxisTitles(),
           leftTitles: AxisTitles(
             axisNameSize: 20,
-            axisNameWidget: const Text(
+            axisNameWidget: Text(
               'Amount (oz) / Count / Hours',
               style: axisText,
             ),
@@ -344,15 +354,15 @@ class _GraphCard extends StatelessWidget {
             fitInsideHorizontally: true,
             fitInsideVertically: true,
             maxContentWidth: 220,
-            tooltipBorderRadius: BorderRadius.zero,
-            getTooltipColor: (_) => foreground,
+            tooltipBorderRadius: corners,
+            getTooltipColor: (_) => context.colors.foreground,
             getTooltipItems: (spots) => [
               for (final (position, spot) in spots.indexed)
                 LineTooltipItem(
                   '${position == 0 ? '${FamilyClock.monthAndDay(days[spot.x.round()])}\n' : ''}'
                   '${graph.series[spot.barIndex].label(settings)}: '
                   '${graph.series[spot.barIndex].describe(spot.y)}',
-                  const TextStyle(color: background, fontSize: 12),
+                  TextStyle(color: context.colors.background, fontSize: 12),
                 ),
             ],
           ),
@@ -494,7 +504,7 @@ class _JsonViewState extends State<_JsonView> {
         const SizedBox(height: 10),
         Container(
           height: 400,
-          decoration: boxDecoration,
+          decoration: context.colors.box,
           child: LiveQuery<List<Entry>>(
             query: family.id ?? '',
             watch: () => context.read<AppState>().store.watchAll(family),

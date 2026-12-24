@@ -151,7 +151,7 @@ void main() {
     await choose('Pumping', 'On');
     await choose('Vitamin D', 'On');
     await tapText('Start tracking');
-    await waitFor(find.text('Robin'));
+    await waitFor(find.text("Robin's Tracker"));
 
     final user = FirebaseAuth.instance.currentUser!;
     final db = FirebaseFirestore.instance;
@@ -279,8 +279,15 @@ void main() {
     await waitFor(find.text('Copied'));
     await tapText('Hide JSON Data');
 
-    // Invite a second parent.
     await tap(find.byIcon(Icons.settings));
+    Brightness brightness() =>
+        Theme.of(tester.element(find.text('Settings'))).brightness;
+    await tap(button('Dark'));
+    expect(brightness(), Brightness.dark);
+    await tap(button('Light'));
+    expect(brightness(), Brightness.light);
+
+    // Invite a second parent.
     await tapText('Invite a family member');
     await waitFor(find.byType(SelectableText));
     final code = tester.widget<SelectableText>(find.byType(SelectableText));
@@ -294,7 +301,7 @@ void main() {
     await createAccount(second);
     await type('Invite Code', code.data!.toLowerCase());
     await tapText('Join');
-    await waitFor(find.text('Robin'));
+    await waitFor(find.text("Robin's Tracker"));
     expect(find.text('LAST PUMP'), findsNothing);
     await add('Diaper');
     await tap(button('Add Entry').last);
@@ -325,7 +332,7 @@ void main() {
     await type('Email', first);
     await type('Password', 'local-test');
     await tap(button('Sign in'));
-    await waitFor(find.text('Robin'));
+    await waitFor(find.text("Robin's Tracker"));
     expect((await entries.get()).docs.length, 6);
     await tap(find.byIcon(Icons.settings));
     await tapText('Delete account');

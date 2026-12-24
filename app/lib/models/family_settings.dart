@@ -113,6 +113,14 @@ class FamilySettings {
   final double? nextFeedHours;
   final double nextPumpHours;
 
+  /// A name that already ends in s takes only the apostrophe: James' Tracker.
+  String get trackerTitle {
+    final name = babyName.trim();
+    if (name.isEmpty) return 'Baby Tracker';
+    final ending = name.toLowerCase().endsWith('s') ? "'" : "'s";
+    return '$name$ending Tracker';
+  }
+
   bool get anyBottleAddable => breastMilk.isAddable || formula.isAddable;
   bool get anyBottleVisible => breastMilk.isVisible || formula.isVisible;
 

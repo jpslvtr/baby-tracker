@@ -46,40 +46,43 @@ class _HomePageState extends State<HomePage> {
     // Their dates default to today, so they start over on a new day.
     final today = ready.clock.today;
     return Scaffold(
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.colors.border)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: (tab) => setState(() {
+              _tab = tab;
+              _opened.add(tab);
+            }),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.add_circle_outline),
+                selectedIcon: Icon(Icons.add_circle),
+                label: 'Add Entry',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.view_list_outlined),
+                selectedIcon: Icon(Icons.view_list),
+                label: 'Data',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.show_chart),
+                label: 'Graphs',
+              ),
+            ],
+          ),
+        ),
+      ),
       body: SafeArea(
-        bottom: false,
         child: Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
               child: _Header(ready: ready),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-              child: Row(
-                spacing: 6,
-                children: [
-                  for (final (tab, label) in [
-                    'Add Entry',
-                    'Data',
-                    'Graphs',
-                  ].indexed)
-                    Expanded(
-                      child: AppButton(
-                        label,
-                        tone: tab == _tab
-                            ? ButtonTone.selected
-                            : ButtonTone.plain,
-                        fontSize: 15,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        onPressed: () => setState(() {
-                          _tab = tab;
-                          _opened.add(tab);
-                        }),
-                      ),
-                    ),
-                ],
-              ),
             ),
             Expanded(
               child: IndexedStack(
@@ -111,37 +114,34 @@ class _Header extends StatelessWidget {
   final Ready ready;
 
   @override
-  Widget build(BuildContext context) {
-    final name = ready.settings.babyName;
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            name.isEmpty ? 'Baby Tracker' : name,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.3,
-            ),
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          ready.settings.trackerTitle,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.3,
           ),
         ),
-        _ZoneMenu(familyZone: ready.settings.timeZone),
-        const SizedBox(width: 8),
-        SizedBox.square(
-          dimension: 40,
-          child: AppButton.icon(
-            'Settings',
-            icon: Icons.settings,
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-            ),
+      ),
+      _ZoneMenu(familyZone: ready.settings.timeZone),
+      const SizedBox(width: 8),
+      SizedBox.square(
+        dimension: 40,
+        child: AppButton.icon(
+          'Settings',
+          icon: Icons.settings,
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
           ),
         ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
 }
 
 /// Changes the time zone this phone shows, without changing the family's.
@@ -179,10 +179,10 @@ class _ZoneMenu extends StatelessWidget {
         constraints: const BoxConstraints(minWidth: 66),
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: boxDecoration,
+        decoration: context.colors.box,
         child: Text(
           zoneAbbreviation(shown),
-          style: const TextStyle(fontSize: 14, color: mutedText),
+          style: TextStyle(fontSize: 14, color: context.colors.mutedText),
         ),
       ),
     );

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models/family_settings.dart';
@@ -51,6 +51,7 @@ class AppState extends ChangeNotifier {
 
   static const _zoneKey = 'displayTimeZone';
   static const _otherZoneKey = 'otherTimeZone';
+  static const _themeModeKey = 'themeMode';
 
   final AuthService auth;
   final FamilyStore store;
@@ -68,6 +69,15 @@ class AppState extends ChangeNotifier {
 
   void _show(Stage stage) {
     _stage = stage;
+    notifyListeners();
+  }
+
+  ThemeMode get themeMode =>
+      ThemeMode.values.asNameMap()[_prefs.getString(_themeModeKey)] ??
+      ThemeMode.system;
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    await _prefs.setString(_themeModeKey, mode.name);
     notifyListeners();
   }
 

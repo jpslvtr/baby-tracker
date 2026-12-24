@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../app_state.dart';
+import '../theme.dart';
 import '../services/auth_service.dart';
 import '../widgets/common.dart';
 import '../widgets/controls.dart';
@@ -54,7 +55,7 @@ class _LoginPageState extends State<LoginPage> {
         child: Container(
           constraints: const BoxConstraints(maxWidth: 400),
           padding: const EdgeInsets.fromLTRB(28, 38, 28, 10),
-          decoration: boxDecoration,
+          decoration: context.colors.box,
           child: AbsorbPointer(
             absorbing: _busy,
             child: Column(
@@ -70,16 +71,19 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ),
                 const SizedBox(height: 15),
-                SignInWithAppleButton(
-                  style: SignInWithAppleButtonStyle.white,
-                  height: 48,
-                  borderRadius: BorderRadius.zero,
-                  onPressed: () => _run((auth) => auth.signInWithApple()),
-                ),
-                const SizedBox(height: 12),
                 AppButton(
                   'Sign in with Google',
+                  tone: ButtonTone.primary,
                   onPressed: () => _run((auth) => auth.signInWithGoogle()),
+                ),
+                const SizedBox(height: 12),
+                SignInWithAppleButton(
+                  style: Theme.of(context).brightness == Brightness.dark
+                      ? SignInWithAppleButtonStyle.white
+                      : SignInWithAppleButtonStyle.black,
+                  height: 48,
+                  borderRadius: corners,
+                  onPressed: () => _run((auth) => auth.signInWithApple()),
                 ),
                 const SizedBox(height: 12),
                 if (_showEmail)

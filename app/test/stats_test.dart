@@ -16,6 +16,24 @@ void main() {
   DateTime at(int month, int day, int hour, [int minute = 0]) => clock
       .instantAt(CalendarDay(2026, month, day), hour: hour, minute: minute);
 
+  test('the tracker is named after the baby', () {
+    String titleFor(String name) => FamilySettings(
+      babyName: name,
+      birthDate: CalendarDay(2026, 1, 1),
+      timeZone: 'America/New_York',
+    ).trackerTitle;
+
+    expect(titleFor(''), 'Baby Tracker');
+    expect(titleFor('  '), 'Baby Tracker');
+    expect(titleFor('Robin'), "Robin's Tracker");
+    expect(titleFor(' Robin '), "Robin's Tracker");
+    expect(titleFor('James'), "James' Tracker");
+    expect(titleFor('ROSS'), "ROSS' Tracker");
+    expect(titleFor('Max'), "Max's Tracker");
+    expect(titleFor('Alice'), "Alice's Tracker");
+    expect(titleFor('민준'), "민준's Tracker");
+  });
+
   test('calendar days reject dates that do not exist', () {
     expect(CalendarDay.tryParse('2026-02-30'), isNull);
     expect(CalendarDay.tryParse('2026-2-3'), isNull);

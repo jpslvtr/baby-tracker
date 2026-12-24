@@ -93,6 +93,30 @@ class SettingsPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              LabeledField(
+                'Appearance on This Phone',
+                child: Row(
+                  spacing: 6,
+                  children: [
+                    for (final (mode, label) in const [
+                      (ThemeMode.system, 'System'),
+                      (ThemeMode.light, 'Light'),
+                      (ThemeMode.dark, 'Dark'),
+                    ])
+                      Expanded(
+                        child: AppButton(
+                          label,
+                          tone: mode == state.themeMode
+                              ? ButtonTone.selected
+                              : ButtonTone.plain,
+                          fontSize: 15,
+                          onPressed: () => state.setThemeMode(mode),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
               if (stage.family.canInvite)
                 AppButton(
                   'Invite a family member',
@@ -110,7 +134,7 @@ class SettingsPage extends StatelessWidget {
               Text(
                 'Signed in as ${stage.user.email ?? 'a private account'}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: mutedText),
+                style: TextStyle(color: context.colors.mutedText),
               ),
               TextButton(
                 onPressed: state.auth.signOut,

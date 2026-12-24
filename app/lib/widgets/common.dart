@@ -135,7 +135,9 @@ Future<DateTime?> _pick(
           SizedBox(
             height: 220,
             child: CupertinoTheme(
-              data: const CupertinoThemeData(brightness: Brightness.dark),
+              data: CupertinoThemeData(
+                brightness: Theme.of(context).brightness,
+              ),
               child: CupertinoDatePicker(
                 mode: mode,
                 initialDateTime: initial,

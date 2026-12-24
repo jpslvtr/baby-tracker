@@ -140,7 +140,10 @@ class _DataTabState extends State<DataTab> {
               itemBuilder: (context, index) => switch (rows[index]) {
                 final CalendarDay day => Container(
                   margin: const EdgeInsets.only(top: 20, bottom: 8),
-                  child: MicroLabel(FamilyClock.longDay(day), color: mutedText),
+                  child: MicroLabel(
+                    FamilyClock.longDay(day),
+                    color: context.colors.mutedText,
+                  ),
                 ),
                 final Entry entry => _EntryCard(
                   key: ValueKey(entry.id),
@@ -236,7 +239,7 @@ class _DataTabState extends State<DataTab> {
   Widget _filters(FamilySettings settings, CalendarDay today, _Filter filter) =>
       Container(
         padding: const EdgeInsets.all(12),
-        decoration: boxDecoration,
+        decoration: context.colors.box,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -315,8 +318,10 @@ class _SmallPrint extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) =>
-      Text(text, style: const TextStyle(fontSize: 11, color: faintText));
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(fontSize: 11, color: context.colors.faintText),
+  );
 }
 
 /// A titled group of totals, used in the day cards and the summary.
@@ -402,6 +407,7 @@ class _WeekCards extends StatelessWidget {
             cards: [
               for (var i = 0; i < 7; i++)
                 _dayCard(
+                  context,
                   week.addDays(i),
                   byDay[week.addDays(i)] ?? Totals(),
                   sleepForDay(entries, week.addDays(i), clock, settings),
@@ -415,6 +421,7 @@ class _WeekCards extends StatelessWidget {
   }
 
   Widget _dayCard(
+    BuildContext context,
     CalendarDay day,
     Totals totals,
     Duration sleep,
@@ -427,8 +434,8 @@ class _WeekCards extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minWidth: 140),
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        border: Border.all(color: isToday ? foreground : borderColor),
+      decoration: context.colors.outline(
+        isToday ? context.colors.foreground : context.colors.border,
       ),
       child: IntrinsicWidth(
         child: Column(
@@ -436,8 +443,10 @@ class _WeekCards extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.only(bottom: 8),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: borderColor)),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: context.colors.border),
+                ),
               ),
               child: Text(
                 '${FamilyClock.weekday(day)}\n${day.month}/${day.day}',
@@ -446,7 +455,9 @@ class _WeekCards extends StatelessWidget {
                   fontSize: 14,
                   height: 1.35,
                   fontWeight: FontWeight.w600,
-                  color: isToday ? foreground : mutedText,
+                  color: isToday
+                      ? context.colors.foreground
+                      : context.colors.mutedText,
                 ),
               ),
             ),
@@ -457,7 +468,9 @@ class _WeekCards extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.55,
-                  color: gotVitaminD ? successColor : errorColor,
+                  color: gotVitaminD
+                      ? context.colors.success
+                      : context.colors.error,
                 ),
               ),
             ],
@@ -604,11 +617,11 @@ class _Summary extends StatelessWidget {
     if (groups.isEmpty) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: boxDecoration,
+      decoration: context.colors.box,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const MicroLabel('Summary', color: foreground),
+          MicroLabel('Summary', color: context.colors.foreground),
           ...groups,
         ],
       ),
@@ -647,19 +660,16 @@ class _EntryCard extends StatelessWidget {
   /// Newest first, from a day before the listed range.
   final List<Entry> nearby;
 
-  static const _detailStyle = TextStyle(
-    fontSize: 13,
-    height: 1.5,
-    color: mutedText,
-  );
+  static TextStyle _detailStyle(BuildContext context) =>
+      TextStyle(fontSize: 13, height: 1.5, color: context.colors.mutedText);
 
   /// The same colors as the graphs, so a type is easy to spot in the list.
-  Color get _typeColor => switch (entry) {
+  Color _typeColor(Palette colors) => switch (entry) {
     BottleEntry(kind: MilkKind.formula) => const Color(0xFF2196F3),
     BottleEntry() || BreastFeedEntry() => const Color(0xFF4CAF50),
     DiaperEntry() => const Color(0xFFFF9800),
     PumpEntry() => const Color(0xFFE91E63),
-    SolidsEntry() => const Color(0xFFFFEB3B),
+    SolidsEntry() => colors.yellow,
     SleepEntry() => const Color(0xFF00897B),
   };
 
@@ -733,7 +743,7 @@ class _EntryCard extends StatelessWidget {
         : Text(
             '${(entry.start.difference(previous).inMinutes / 60).toStringAsFixed(1)}'
             ' hours since previous poo',
-            style: _detailStyle.copyWith(fontStyle: FontStyle.italic),
+            style: _detailStyle(context).copyWith(fontStyle: FontStyle.italic),
           );
 
     final previous = _latestPoo(nearby, entry.start);
@@ -758,13 +768,13 @@ class _EntryCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
-      decoration: boxDecoration,
+      decoration: context.colors.box,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(width: 8, height: 8, color: _typeColor),
+              Container(width: 8, height: 8, color: _typeColor(context.colors)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -777,18 +787,21 @@ class _EntryCard extends StatelessWidget {
               ),
               Text(
                 ready.clock.dateTime(entry.start),
-                style: const TextStyle(fontSize: 12, color: mutedText),
+                style: TextStyle(fontSize: 12, color: context.colors.mutedText),
               ),
             ],
           ),
           const SizedBox(height: 5),
-          for (final detail in _details) Text(detail, style: _detailStyle),
+          for (final detail in _details)
+            Text(detail, style: _detailStyle(context)),
           if (notes.isNotEmpty)
             Container(
               margin: const EdgeInsets.only(top: 5),
               padding: const EdgeInsets.all(6),
-              decoration: const BoxDecoration(
-                border: Border(left: BorderSide(color: faintText)),
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: context.colors.faintText),
+                ),
               ),
               child: Text(
                 notes,

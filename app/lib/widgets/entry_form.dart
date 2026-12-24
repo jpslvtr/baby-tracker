@@ -303,15 +303,17 @@ class _EntryFormState extends State<EntryForm> {
                 Container(
                   margin: const EdgeInsets.only(bottom: 5),
                   padding: const EdgeInsets.fromLTRB(8, 5, 5, 5),
-                  decoration: const BoxDecoration(
-                    border: Border(left: BorderSide(color: faintText)),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      left: BorderSide(color: context.colors.faintText),
+                    ),
                   ),
                   child: Text(
                     'Type: $_brand',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontStyle: FontStyle.italic,
-                      color: mutedText,
+                      color: context.colors.mutedText,
                     ),
                   ),
                 ),

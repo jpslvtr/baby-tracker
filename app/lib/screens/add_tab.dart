@@ -198,10 +198,12 @@ class _Timers extends StatelessWidget {
     ];
     // The border color shows through the gaps as lines between the tiles.
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: borderColor,
-        border: Border.all(color: borderColor),
+        color: context.colors.border,
+        borderRadius: corners,
       ),
+      foregroundDecoration: context.colors.box,
       child: Column(
         spacing: 1,
         children: [
@@ -307,7 +309,7 @@ class _TimerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    color: background,
+    color: context.colors.background,
     padding: const EdgeInsets.all(12),
     child: EverySecond(
       builder: (_, now) => Column(
@@ -326,10 +328,10 @@ class _TimerTile extends StatelessWidget {
           if (detail != null)
             Text(
               detail!(now),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 height: 1.5,
-                color: mutedText,
+                color: context.colors.mutedText,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
@@ -356,7 +358,7 @@ class _VitaminD extends StatelessWidget {
         return Container(
           margin: const EdgeInsets.only(top: 12),
           padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
-          decoration: boxDecoration,
+          decoration: context.colors.box,
           child: CheckRow(
             isGiven ? 'Vitamin D drop given' : 'Record Vitamin D drop',
             value: isGiven,

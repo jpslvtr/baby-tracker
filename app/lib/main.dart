@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_10y.dart' as zones;
@@ -45,7 +46,17 @@ class BabyTrackerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Baby Tracker',
-    theme: appTheme,
+    theme: lightTheme,
+    darkTheme: darkTheme,
+    themeMode: context.select((AppState state) => state.themeMode),
+    themeAnimationStyle: AnimationStyle.noAnimation,
+    // Not every screen has an app bar to choose the status bar's color.
+    builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+      value: Theme.of(context).brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: child!,
+    ),
     debugShowCheckedModeBanner: false,
     home: const AuthWrapper(),
   );
