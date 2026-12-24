@@ -1,0 +1,249 @@
+import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../models/entry.dart';
+import '../models/family_settings.dart';
+
+/// A message that is safe to show as is.
+class UserFacingError implements Exception {
+  const UserFacingError(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Where one family's data lives. The website keeps its single family at the
+/// top level of the database; every other family has its own document.
+class Family {
+  Family.website(FirebaseFirestore db)
+    : id = null,
+      _settings = db.doc('meta/settings'),
+      entries = db.collection('entries'),
+      vitaminD = db.collection('vitaminD'),
+      _marker = db.doc('meta/lastChange');
+
+  Family.shared(FirebaseFirestore db, String familyId)
+    : id = familyId,
+      _settings = db.doc('families/$familyId'),
+      entries = db.collection('families/$familyId/entries'),
+      vitaminD = db.collection('families/$familyId/vitaminD'),
+      _marker = db.doc('families/$familyId/meta/lastChange');
+
+  /// Null for the website's family, whose access is set outside the app.
+  final String? id;
+  final CollectionReference<Map<String, dynamic>> entries;
+  final CollectionReference<Map<String, dynamic>> vitaminD;
+  final DocumentReference<Map<String, dynamic>> _settings;
+  final DocumentReference<Map<String, dynamic>> _marker;
+
+  bool get canInvite => id != null;
+}
+
+class FamilyStore {
+  FamilyStore(this._db);
+
+  final FirebaseFirestore _db;
+
+  static const _codeAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  static const _inviteLifetime = Duration(days: 7);
+  final _random = Random.secure();
+
+  String _randomCode(int length) => [
+    for (var i = 0; i < length; i++)
+      _codeAlphabet[_random.nextInt(_codeAlphabet.length)],
+  ].join();
+
+  DocumentReference<Map<String, dynamic>> _userDoc(User user) =>
+      _db.doc('users/${user.uid}');
+
+  /// Null when this person has not created or joined a family yet.
+  Future<Family?> familyOf(User user) async {
+    final familyId = (await _userDoc(user).get()).data()?['familyId'];
+    if (familyId is String) return Family.shared(_db, familyId);
+    try {
+      // Only the website's listed accounts can read this.
+      await _db.doc('meta/lastChange').get();
+      return Family.website(_db);
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied') return null;
+      rethrow;
+    }
+  }
+
+  Stream<FamilySettings?> watchSettings(Family family) =>
+      family._settings.snapshots().map((doc) {
+        final settings = doc.data()?['settings'];
+        return FamilySettings.tryParse(
+          settings is Map ? Map<String, dynamic>.from(settings) : null,
+        );
+      });
+
+  Future<Family> createFamily(User user, FamilySettings settings) async {
+    final family = Family.shared(_db, _db.collection('families').doc().id);
+    final batch = _db.batch()
+      ..set(family._settings, {
+        'memberIds': [user.uid],
+        'settings': settings.toMap(),
+        'createdAt': FieldValue.serverTimestamp(),
+      })
+      ..set(_userDoc(user), {'familyId': family.id});
+    await batch.commit();
+    return family;
+  }
+
+  Future<void> saveSettings(Family family, FamilySettings settings) => family
+      ._settings
+      .set({'settings': settings.toMap()}, SetOptions(merge: true));
+
+  Future<String> createInvite(User user, Family family) async {
+    final code = _randomCode(8);
+    await _db.doc('invites/$code').set({
+      'familyId': family.id,
+      'createdBy': user.uid,
+      'expiresAt': Timestamp.fromDate(DateTime.now().add(_inviteLifetime)),
+    });
+    return code;
+  }
+
+  Future<Family> joinFamily(User user, String typedCode) async {
+    const invalid = UserFacingError(
+      'That code is not valid or has expired. Ask for a new one.',
+    );
+    final code = typedCode.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+    if (code.length != 8) throw invalid;
+
+    final familyId = (await _db.doc('invites/$code').get()).data()?['familyId'];
+    if (familyId is! String) throw invalid;
+    final family = Family.shared(_db, familyId);
+    final batch = _db.batch()
+      ..update(family._settings, {
+        'memberIds': FieldValue.arrayUnion([user.uid]),
+        'joinCode': code,
+      })
+      ..set(_userDoc(user), {'familyId': familyId});
+    try {
+      await batch.commit();
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied' || error.code == 'not-found') {
+        throw invalid;
+      }
+      rethrow;
+    }
+    return family;
+  }
+
+  /// Removes this person. The last member to leave deletes the family's data.
+  Future<void> leaveFamily(User user, Family family) async {
+    if (family.id == null) return;
+    final members = (await family._settings.get(
+      const GetOptions(source: Source.server),
+    )).data()?['memberIds'];
+    final isLast = members is List && members.length <= 1;
+    // Both changes land together, so nobody is left half in a family.
+    final leave = _db.batch()..delete(_userDoc(user));
+    if (isLast) {
+      await _deleteAll(family.entries);
+      await _deleteAll(family.vitaminD);
+      await family._marker.delete();
+      await _deleteAll(
+        _db.collection('invites').where('createdBy', isEqualTo: user.uid),
+      );
+      leave.delete(family._settings);
+    } else {
+      leave.update(family._settings, {
+        'memberIds': FieldValue.arrayRemove([user.uid]),
+      });
+    }
+    await leave.commit();
+  }
+
+  Future<void> _deleteAll(Query<Map<String, dynamic>> query) async {
+    while (true) {
+      final page = await query
+          .limit(400)
+          .get(const GetOptions(source: Source.server));
+      if (page.docs.isEmpty) return;
+      final batch = _db.batch();
+      for (final doc in page.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+    }
+  }
+
+  static List<Entry> _parse(QuerySnapshot<Map<String, dynamic>> snapshot) => [
+    for (final doc in snapshot.docs) ?Entry.tryParse(doc.id, doc.data()),
+  ];
+
+  Stream<List<Entry>> watchBetween(Family family, DateTime from, DateTime to) =>
+      family.entries
+          .where('startTime', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
+          .where('startTime', isLessThan: Timestamp.fromDate(to))
+          .orderBy('startTime', descending: true)
+          .snapshots()
+          .map(_parse);
+
+  /// Newest first. [type] is the stored type name.
+  Stream<List<Entry>> watchLatest(Family family, String type, int count) =>
+      family.entries
+          .where('type', isEqualTo: type)
+          .orderBy('startTime', descending: true)
+          .limit(count)
+          .snapshots()
+          .map(_parse);
+
+  Future<List<Entry>> allEntries(Family family) async =>
+      _parse(await family.entries.orderBy('startTime', descending: true).get());
+
+  Stream<Set<CalendarDay>> watchVitaminD(
+    Family family,
+    CalendarDay from,
+    CalendarDay to,
+  ) => family.vitaminD
+      .where(FieldPath.documentId, isGreaterThanOrEqualTo: '$from')
+      .where(FieldPath.documentId, isLessThanOrEqualTo: '$to')
+      .snapshots()
+      .map(
+        (snapshot) => {
+          for (final doc in snapshot.docs)
+            if (doc.data()['given'] == true) ?CalendarDay.tryParse(doc.id),
+        },
+      );
+
+  Future<void> setVitaminD(Family family, CalendarDay day, bool given) =>
+      _write(
+        family,
+        (batch) => batch.set(family.vitaminD.doc('$day'), {
+          'given': given,
+          'date': Timestamp.now(),
+        }),
+      );
+
+  /// Completes once the server has the entry. Offline, the entry still shows
+  /// right away and uploads later, so callers should not block on this.
+  Future<void> save(Family family, Entry entry) => _write(family, (batch) {
+    if (entry.id.isEmpty) {
+      batch.set(family.entries.doc(), entry.toMap());
+    } else {
+      batch.update(family.entries.doc(entry.id), entry.toMap());
+    }
+  });
+
+  Future<void> delete(Family family, Entry entry) =>
+      _write(family, (batch) => batch.delete(family.entries.doc(entry.id)));
+
+  /// The website refreshes when it sees the marker change.
+  Future<void> _write(Family family, void Function(WriteBatch) change) {
+    final batch = _db.batch();
+    change(batch);
+    batch.set(family._marker, {
+      'at': FieldValue.serverTimestamp(),
+      'by': 'ios',
+      'nonce': _randomCode(12),
+    });
+    return batch.commit();
+  }
+}

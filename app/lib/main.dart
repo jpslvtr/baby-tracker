@@ -1,0 +1,99 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest_10y.dart' as zones;
+
+import 'app_state.dart';
+import 'screens/family_setup_page.dart';
+import 'screens/home_page.dart';
+import 'screens/login_page.dart';
+import 'services/auth_service.dart';
+import 'services/family_store.dart';
+import 'theme.dart';
+
+/// Set with --dart-define=EMULATOR=true to test without touching real data.
+const _useEmulator = bool.fromEnvironment('EMULATOR');
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  zones.initializeTimeZones();
+  await Firebase.initializeApp();
+  if (_useEmulator) {
+    await FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
+    FirebaseFirestore.instance.useFirestoreEmulator('localhost', 8088);
+  }
+  final prefs = await SharedPreferences.getInstance();
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => AppState(
+        AuthService(FirebaseAuth.instance),
+        FamilyStore(FirebaseFirestore.instance),
+        prefs,
+      ),
+      child: const BabyTrackerApp(),
+    ),
+  );
+}
+
+class BabyTrackerApp extends StatelessWidget {
+  const BabyTrackerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Baby Tracker',
+    theme: appTheme,
+    debugShowCheckedModeBanner: false,
+    home: const AuthWrapper(),
+  );
+}
+
+class AuthWrapper extends StatelessWidget {
+  const AuthWrapper({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      switch (context.watch<AppState>().stage) {
+        Loading() => const Scaffold(
+          body: Center(child: CircularProgressIndicator.adaptive()),
+        ),
+        LoadFailed() => const _LoadFailedPage(),
+        SignedOut() => const LoginPage(),
+        NeedsFamily(:final user) => FamilySetupPage(user: user),
+        NeedsSettings(:final user, :final family) => FamilySetupPage(
+          user: user,
+          family: family,
+        ),
+        final Ready ready => HomePage(ready: ready),
+      };
+}
+
+class _LoadFailedPage extends StatelessWidget {
+  const _LoadFailedPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.read<AppState>();
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Could not load your family. Check your connection.'),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: state.retry,
+              child: const Text('Try again'),
+            ),
+            TextButton(
+              onPressed: state.auth.signOut,
+              child: const Text('Sign out'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,127 @@
+import 'package:babytracker/models/entry.dart';
+import 'package:babytracker/models/family_settings.dart';
+import 'package:babytracker/services/family_clock.dart';
+import 'package:babytracker/services/stats.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/data/latest_10y.dart' as zones;
+
+void main() {
+  zones.initializeTimeZones();
+  final clock = FamilyClock('America/New_York');
+  final settings = FamilySettings(
+    babyName: '',
+    birthDate: CalendarDay(2026, 1, 1),
+    timeZone: 'America/New_York',
+  );
+  DateTime at(int month, int day, int hour, [int minute = 0]) => clock
+      .instantAt(CalendarDay(2026, month, day), hour: hour, minute: minute);
+
+  test('calendar days reject dates that do not exist', () {
+    expect(CalendarDay.tryParse('2026-02-30'), isNull);
+    expect(CalendarDay.tryParse('2026-2-3'), isNull);
+    expect('${CalendarDay.tryParse('2028-02-29')}', '2028-02-29');
+  });
+
+  test('weeks start on Sunday', () {
+    expect('${CalendarDay(2026, 12, 24).weekStart}', '2026-12-20');
+    expect('${CalendarDay(2026, 12, 20).weekStart}', '2026-12-20');
+  });
+
+  test('a late evening belongs to the local day, not the UTC one', () {
+    final late = DateTime.utc(2026, 7, 2, 3, 30);
+    expect('${clock.dayOf(late)}', '2026-07-01');
+    expect(clock.time(late), '11:30 PM');
+  });
+
+  test('a night counts toward both days it touches', () {
+    final sleeps = [SleepEntry(start: at(6, 1, 20), end: at(6, 2, 6))];
+    Duration on(int day) =>
+        sleepForDay(sleeps, CalendarDay(2026, 6, day), clock, settings);
+    expect(on(1), const Duration(hours: 10));
+    expect(on(2), const Duration(hours: 10));
+    expect(on(3), Duration.zero);
+  });
+
+  test('sleep is measured in real hours when the clocks change', () {
+    final sleeps = [SleepEntry(start: at(3, 7, 22), end: at(3, 8, 6))];
+    expect(
+      sleepForDay(sleeps, CalendarDay(2026, 3, 8), clock, settings),
+      const Duration(hours: 7),
+    );
+  });
+
+  test('a sleep in progress counts toward naps but not the day total', () {
+    final sleeps = [SleepEntry(start: at(6, 1, 13))];
+    expect(
+      napTime(sleeps, at(6, 1, 14), clock, settings),
+      const Duration(hours: 1),
+    );
+    expect(
+      sleepForDay(sleeps, CalendarDay(2026, 6, 1), clock, settings),
+      Duration.zero,
+    );
+  });
+
+  test('mixed diapers count as both pee and poo', () {
+    final totals = Totals.of([
+      for (final kind in DiaperKind.values)
+        DiaperEntry(start: at(6, 1, 9), kind: kind),
+    ]);
+    expect(
+      (totals.diapers, totals.pee, totals.poo, totals.mixed),
+      (3, 2, 2, 1),
+    );
+  });
+
+  test('bottles in ml and oz add up together', () {
+    final totals = Totals.of([
+      BottleEntry(
+        start: at(6, 1, 9),
+        kind: MilkKind.formula,
+        volume: const Volume(4, VolumeUnit.oz),
+      ),
+      BottleEntry(
+        start: at(6, 1, 12),
+        kind: MilkKind.breastMilk,
+        volume: const Volume(100, VolumeUnit.ml),
+      ),
+    ]);
+    expect(totals.milkOz, closeTo(7.3814, 0.0001));
+  });
+
+  test('projected times count from now once overdue', () {
+    final last = at(6, 1, 9);
+    expect(projectedTimes(last, 3, at(6, 1, 10)).first, at(6, 1, 12));
+    expect(projectedTimes(last, 3, at(6, 1, 13)).first, at(6, 1, 16));
+  });
+
+  test('entries keep the fields the website stores', () {
+    final entry = BottleEntry(
+      start: at(6, 1, 9),
+      notes: 'Brand\nnote',
+      kind: MilkKind.formula,
+      volume: const Volume(4.5, VolumeUnit.oz),
+      brand: 'Brand',
+    );
+    final map = entry.toMap();
+    expect(map.keys.toSet(), {
+      'type', 'subType', 'startTime', 'endTime', 'amount', 'unit',
+      'formulaType', 'notes', //
+    });
+    final parsed = Entry.tryParse('id', map)! as BottleEntry;
+    expect(
+      (parsed.brand, parsed.volume.amount, parsed.kind),
+      ('Brand', 4.5, MilkKind.formula),
+    );
+  });
+
+  test('unknown or broken documents are skipped', () {
+    expect(Entry.tryParse('id', {'type': 'Diaper'}), isNull);
+    expect(FamilySettings.tryParse({'birthDate': 'soon'}), isNull);
+  });
+
+  test('settings survive a round trip', () {
+    final saved = FamilySettings.tryParse(settings.toMap())!;
+    expect(saved.toMap(), settings.toMap());
+  });
+}
