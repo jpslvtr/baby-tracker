@@ -52,6 +52,8 @@ enum _Filter {
   };
 }
 
+const _quickDays = ['Today', 'Yesterday', '2 Days Ago', '3 Days Ago'];
+
 class DataTab extends StatefulWidget {
   const DataTab({super.key, required this.ready});
 
@@ -73,9 +75,14 @@ class _DataTabState extends State<DataTab> {
     final store = context.read<AppState>().store;
     final today = clock.today;
     final filter = _filter.isOffered(settings) ? _filter : _Filter.all;
-    // One day either side, for the nights that touch the range.
-    final from = clock.instantAt(_from.addDays(-1));
-    final to = clock.instantAt(_to.addDays(2));
+    // One day either side, for the nights that touch the range. Recent ranges
+    // load together, so that switching between them does not wait.
+    final oldestQuickDay = today.addDays(-_quickDays.length + 1);
+    final isRecent = oldestQuickDay <= _from;
+    final from = clock.instantAt(
+      (isRecent ? oldestQuickDay : _from).addDays(-1),
+    );
+    final to = clock.instantAt((isRecent ? today : _to).addDays(2));
 
     // The evening before belongs to the first day's sleep.
     final eveningBefore = clock.instantAt(
@@ -111,7 +118,18 @@ class _DataTabState extends State<DataTab> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _weekHeader(settings, today),
-                  _WeekCards(ready: widget.ready, week: _week),
+                  // The weeks on either side load out of sight, so that moving
+                  // between weeks does not wait.
+                  for (final week in [
+                    _week.addDays(-7),
+                    _week,
+                    if (_week < today.weekStart) _week.addDays(7),
+                  ])
+                    Offstage(
+                      key: ValueKey(week),
+                      offstage: week != _week,
+                      child: _WeekCards(ready: widget.ready, week: week),
+                    ),
                   const SizedBox(height: 20),
                   _filters(settings, today, filter),
                   if (nearby == null)
@@ -249,12 +267,7 @@ class _DataTabState extends State<DataTab> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 6,
                 children: [
-                  for (final (days, label) in [
-                    'Today',
-                    'Yesterday',
-                    '2 Days Ago',
-                    '3 Days Ago',
-                  ].indexed)
+                  for (final (days, label) in _quickDays.indexed)
                     Expanded(
                       child: _quickFilter(
                         label,

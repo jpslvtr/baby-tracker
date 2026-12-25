@@ -15,7 +15,7 @@ import WidgetKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HomeWidgets") {
-      FlutterMethodChannel(name: "babytracker/widgets", binaryMessenger: registrar.messenger())
+      FlutterMethodChannel(name: "burplog/widgets", binaryMessenger: registrar.messenger())
         .setMethodCallHandler(updateWidgets)
     }
   }

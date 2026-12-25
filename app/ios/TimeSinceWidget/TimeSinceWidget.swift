@@ -194,7 +194,7 @@ struct TimesView: View {
         default: OneView(snapshot: snapshot, tracked: one)
         }
       } else {
-        Text("Open Baby Tracker to start")
+        Text("Open Burp Log to start")
           .font(.system(size: 13))
           .foregroundStyle(.secondary)
           .minimumScaleFactor(0.5)

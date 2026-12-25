@@ -3,10 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
-import '../services/auth_service.dart';
 import '../services/family_store.dart';
 import '../widgets/common.dart';
-import '../widgets/controls.dart';
 
 /// Asks first, then deletes the account and any data only this person has.
 Future<void> deleteAccount(
@@ -27,43 +25,10 @@ Future<void> deleteAccount(
   );
   if (!agreed || !context.mounted) return;
 
-  String? password;
-  if (state.auth.methodOf(user) == SignInMethod.password) {
-    password = await _askPassword(context);
-    if (password == null || !context.mounted) return;
-  }
   await attempt(
     context,
-    () => state.deleteAccount(user, family, password: password),
+    () => state.deleteAccount(user, family),
     failure: 'Could not delete the account. Please try again.',
-  );
-}
-
-Future<String?> _askPassword(BuildContext context) {
-  var password = '';
-  return showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Confirm your password'),
-      content: LabeledField(
-        'Password',
-        child: TextField(
-          autofocus: true,
-          obscureText: true,
-          onChanged: (value) => password = value,
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, password),
-          child: const Text('Continue'),
-        ),
-      ],
-    ),
   );
 }
 

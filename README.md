@@ -1,4 +1,4 @@
-# Baby Tracker
+# Burp Log
 
 A small web app for logging a baby's diapers, bottles, sleep and more. Each family runs its own copy on a free Firebase project and GitHub Pages, so your data stays in your own account.
 
@@ -174,7 +174,7 @@ To build your own copy you need a Mac with Xcode, [Flutter](https://docs.flutter
 
 1. Change `com.park.babytracker` to your own bundle ID in `app/ios/Runner.xcodeproj`, both `.entitlements` files and `app/ios/Shared/TimeSinceStore.swift`. The widget's ID and app group are based on it.
 2. In Firebase, add an iOS app with that bundle ID and save its `GoogleService-Info.plist` in `app/ios/Runner`.
-3. Under Authentication > Sign-in method, turn on Apple and Email/Password. For Apple, add a Sign in with Apple key from your developer account, which the app needs to delete accounts fully.
+3. Under Authentication > Sign-in method, turn on Google and Apple. For Apple, add a Sign in with Apple key from your developer account, which the app needs to delete accounts fully.
 4. Create `app/ios/Flutter/Secrets.xcconfig`. The two Google values are in the plist:
 
    ```

@@ -12,6 +12,7 @@ import 'screens/family_setup_page.dart';
 import 'screens/home_page.dart';
 import 'screens/login_page.dart';
 import 'services/auth_service.dart';
+import 'services/emulator_sign_in.dart';
 import 'services/family_store.dart';
 import 'services/home_widgets.dart';
 import 'theme.dart';
@@ -28,24 +29,32 @@ Future<void> main() async {
     await FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
     FirebaseFirestore.instance.useFirestoreEmulator('localhost', 8088);
   }
+  // Lets Firestore index the entries stored on the phone, so that a query does
+  // not have to scan them all.
+  FirebaseFirestore.instance
+      .persistentCacheIndexManager()
+      ?.enableIndexAutoCreation();
   final prefs = await SharedPreferences.getInstance();
   final state = AppState(
-    AuthService(FirebaseAuth.instance),
+    AuthService(
+      FirebaseAuth.instance,
+      google: _useEmulator ? emulatorGoogleCredential : null,
+    ),
     FamilyStore(FirebaseFirestore.instance),
     prefs,
   );
   HomeWidgets(state, usesEmulator: _useEmulator);
   runApp(
-    ChangeNotifierProvider(create: (_) => state, child: const BabyTrackerApp()),
+    ChangeNotifierProvider(create: (_) => state, child: const BurpLogApp()),
   );
 }
 
-class BabyTrackerApp extends StatelessWidget {
-  const BabyTrackerApp({super.key});
+class BurpLogApp extends StatelessWidget {
+  const BurpLogApp({super.key});
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Baby Tracker',
+    title: 'Burp Log',
     theme: lightTheme,
     darkTheme: darkTheme,
     themeMode: context.select((AppState state) => state.themeMode),

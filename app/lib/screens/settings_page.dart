@@ -163,7 +163,7 @@ class SettingsPage extends StatelessWidget {
                       'Licenses',
                       onTap: () => showLicensePage(
                         context: context,
-                        applicationName: 'Baby Tracker',
+                        applicationName: 'Burp Log',
                       ),
                     ),
                   ],

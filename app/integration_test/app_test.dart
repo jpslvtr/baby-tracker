@@ -1,11 +1,13 @@
 // Runs the whole app against the local Firebase emulators. See README.md.
-import 'package:babytracker/main.dart' as app;
-import 'package:babytracker/widgets/controls.dart';
+import 'package:burp_log/main.dart' as app;
+import 'package:burp_log/services/emulator_sign_in.dart';
+import 'package:burp_log/widgets/controls.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -131,13 +133,9 @@ void main() {
 
     Future<void> add(String type) => choose('Entry Type', type);
 
-    Future<void> createAccount(String email) async {
-      await tapText('Use email instead');
-      await tapText('Create a new account');
-      await type('Email', email);
-      await type('Password', 'local-test');
-      await tapText('Create account');
-      await waitFor(find.text('Join your family'));
+    Future<void> signInAs(String email) async {
+      emulatorEmail = email;
+      await tapText('Continue with Google');
     }
 
     Future<void> scrollTo(Finder finder) async {
@@ -158,19 +156,9 @@ void main() {
     await app.main();
     await tester.pump();
     await FirebaseAuth.instance.signOut();
-    await waitFor(find.text('Use email instead'));
+    await waitFor(find.text('Continue with Google'));
 
-    // Mistakes are explained.
-    await tapText('Use email instead');
-    await type('Email', first);
-    await type('Password', 'wrong-password');
-    await tap(button('Sign in'));
-    await waitFor(find.byType(SnackBar));
-    await FirebaseAuth.instance.signOut();
-    await tapText('Create a new account');
-    await type('Password', 'local-test');
-    await tapText('Create account');
-
+    await signInAs(first);
     await waitFor(find.text('Join your family'));
     await type('Invite Code', 'ABCD2345');
     await tapText('Join');
@@ -192,7 +180,7 @@ void main() {
     expect(option('7pm'), findsNothing);
     await pick('7am');
     await tapText('Start tracking');
-    await waitFor(find.text("Robin's Tracker"));
+    await waitFor(find.text("Robin's Day"));
 
     final user = FirebaseAuth.instance.currentUser!;
     final db = FirebaseFirestore.instance;
@@ -311,7 +299,7 @@ void main() {
       await tap(find.widgetWithText(CheckRow, label));
     }
     await tapText('Update Graph');
-    await waitFor(find.text('BABY TRACKER DATA'));
+    await waitFor(find.text('BURP LOG DATA'));
     await tapText('Show JSON Data');
     await waitFor(find.textContaining('"subType": "Breast Milk"'));
     await tapText('Diapers');
@@ -362,17 +350,18 @@ void main() {
     await tap(name);
     await tester.enterText(name, 'Iris');
     await tap(find.byType(BackButton));
-    await waitFor(find.text("Iris' Tracker"));
+    await waitFor(find.text("Iris' Day"));
     await tapText('Data');
     await waitFor(stat('Number of sessions', '1'));
     await tap(find.byIcon(Icons.settings));
     await tapText('Sign out');
 
-    await waitFor(find.text('Use email instead'));
-    await createAccount(second);
+    await waitFor(find.text('Continue with Google'));
+    await signInAs(second);
+    await waitFor(find.text('Join your family'));
     await type('Invite Code', code.data!.toLowerCase());
     await tapText('Join');
-    await waitFor(find.text("Iris' Tracker"));
+    await waitFor(find.text("Iris' Day"));
     expect(find.text('LAST PUMP'), findsNothing);
     await add('Diaper');
     await tap(button('Add Entry').last);
@@ -384,34 +373,37 @@ void main() {
     await tapText('Leave this family');
     await tap(find.widgetWithText(TextButton, 'Leave'));
     await waitFor(find.text('Join your family'));
+    // Confirming as someone else deletes nothing.
+    emulatorEmail = first;
     await tap(find.byTooltip('Account'));
     await tapText('Delete account');
     await tap(find.widgetWithText(TextButton, 'Delete'));
-    await type('Password', 'wrong-password');
-    await tapText('Continue');
     await waitFor(find.byType(SnackBar));
     expect(FirebaseAuth.instance.currentUser, isNotNull);
+    emulatorEmail = second;
     await tap(find.byTooltip('Account'));
     await tapText('Delete account');
     await tap(find.widgetWithText(TextButton, 'Delete'));
-    await type('Password', 'local-test');
-    await tapText('Continue');
-    await waitFor(find.text('Use email instead'));
+    await waitFor(find.text('Continue with Google'));
+
+    // A family left on another phone is looked up again.
+    await signInAs(first);
+    await waitFor(find.text("Iris' Day"));
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    await FirebaseAuth.instance.signOut();
+    await waitFor(find.text('Continue with Google'));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('family', [uid, 'families/left']);
 
     // The last parent deletes the account, and the data goes with it.
-    await tapText('Use email instead');
-    await type('Email', first);
-    await type('Password', 'local-test');
-    await tap(button('Sign in'));
-    await waitFor(find.text("Iris' Tracker"));
+    await signInAs(first);
+    await waitFor(find.text("Iris' Day"));
     expect((await entries.get()).docs.length, 6);
     await tap(find.byIcon(Icons.settings));
     await tapText('Delete account');
     await tap(find.widgetWithText(TextButton, 'Delete'));
-    await type('Password', 'local-test');
-    await tapText('Continue');
     await waitUntilGone(find.text('Settings'));
-    await waitFor(find.text('Use email instead'));
+    await waitFor(find.text('Continue with Google'));
     expect(FirebaseAuth.instance.currentUser, isNull);
   });
 }

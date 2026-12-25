@@ -1,8 +1,8 @@
-import 'package:babytracker/models/entry.dart';
-import 'package:babytracker/models/family_settings.dart';
-import 'package:babytracker/services/family_clock.dart';
-import 'package:babytracker/services/stats.dart';
-import 'package:babytracker/services/tracked.dart';
+import 'package:burp_log/models/entry.dart';
+import 'package:burp_log/models/family_settings.dart';
+import 'package:burp_log/services/family_clock.dart';
+import 'package:burp_log/services/stats.dart';
+import 'package:burp_log/services/tracked.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest_10y.dart' as zones;
 
@@ -73,22 +73,22 @@ void main() {
     );
   });
 
-  test('the tracker is named after the baby', () {
+  test('the title names the baby', () {
     String titleFor(String name) => FamilySettings(
       babyName: name,
       birthDate: CalendarDay(2026, 1, 1),
       timeZone: 'America/New_York',
-    ).trackerTitle;
+    ).title;
 
-    expect(titleFor(''), 'Baby Tracker');
-    expect(titleFor('  '), 'Baby Tracker');
-    expect(titleFor('Robin'), "Robin's Tracker");
-    expect(titleFor(' Robin '), "Robin's Tracker");
-    expect(titleFor('James'), "James' Tracker");
-    expect(titleFor('ROSS'), "ROSS' Tracker");
-    expect(titleFor('Max'), "Max's Tracker");
-    expect(titleFor('Alice'), "Alice's Tracker");
-    expect(titleFor('민준'), "민준's Tracker");
+    expect(titleFor(''), 'Burp Log');
+    expect(titleFor('  '), 'Burp Log');
+    expect(titleFor('Robin'), "Robin's Day");
+    expect(titleFor(' Robin '), "Robin's Day");
+    expect(titleFor('James'), "James' Day");
+    expect(titleFor('ROSS'), "ROSS' Day");
+    expect(titleFor('Max'), "Max's Day");
+    expect(titleFor('Alice'), "Alice's Day");
+    expect(titleFor('민준'), "민준's Day");
   });
 
   test('calendar days reject dates that do not exist', () {

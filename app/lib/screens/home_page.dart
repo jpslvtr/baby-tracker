@@ -23,13 +23,17 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _tab = 0;
 
-  /// Tabs stay as they were left, but do not load until first opened.
-  final _opened = {0};
+  /// The other tabs load as soon as the first is on screen, so that they are
+  /// ready when opened.
+  bool _loadsAll = false;
   late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => setState(() => _loadsAll = true),
+    );
     // The day may have changed while the app was away.
     _lifecycle = AppLifecycleListener(onResume: () => setState(() {}));
   }
@@ -54,10 +58,7 @@ class _HomePageState extends State<HomePage> {
           padding: const EdgeInsets.only(top: 1),
           child: NavigationBar(
             selectedIndex: _tab,
-            onDestinationSelected: (tab) => setState(() {
-              _tab = tab;
-              _opened.add(tab);
-            }),
+            onDestinationSelected: (tab) => setState(() => _tab = tab),
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.add_circle_outline),
@@ -90,14 +91,10 @@ class _HomePageState extends State<HomePage> {
                 sizing: StackFit.expand,
                 children: [
                   AddTab(ready: ready),
-                  if (_opened.contains(1))
-                    DataTab(key: ValueKey(('data', today)), ready: ready)
-                  else
-                    const SizedBox.shrink(),
-                  if (_opened.contains(2))
-                    GraphsTab(key: ValueKey(('graphs', today)), ready: ready)
-                  else
-                    const SizedBox.shrink(),
+                  if (_loadsAll) ...[
+                    DataTab(key: ValueKey(('data', today)), ready: ready),
+                    GraphsTab(key: ValueKey(('graphs', today)), ready: ready),
+                  ],
                 ],
               ),
             ),
@@ -118,7 +115,7 @@ class _Header extends StatelessWidget {
     children: [
       Expanded(
         child: Text(
-          ready.settings.trackerTitle,
+          ready.settings.title,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 20,
@@ -154,7 +151,7 @@ class _ZoneMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final shown = state.displayZone ?? familyZone;
-    return PopupMenuButton<Future<void> Function()>(
+    return PopupMenuButton<VoidCallback>(
       tooltip: 'Time zone',
       onSelected: (action) => action(),
       itemBuilder: (_) => [
@@ -168,7 +165,7 @@ class _ZoneMenu extends StatelessWidget {
           value: () async {
             final zone = await pickZone(context);
             if (zone != null) {
-              await state.setDisplayZone(zone == familyZone ? null : zone);
+              state.setDisplayZone(zone == familyZone ? null : zone);
             }
           },
           child: const Text('Other time zone...'),

@@ -19,7 +19,7 @@ class HomeWidgets {
     AppLifecycleListener(onHide: () => _show?.call());
   }
 
-  static const _channel = MethodChannel('babytracker/widgets');
+  static const _channel = MethodChannel('burplog/widgets');
 
   final AppState _state;
   final bool usesEmulator;
@@ -65,7 +65,7 @@ class HomeWidgets {
     void show() => _send(
       'show',
       jsonEncode({
-        'familyPath': family.id == null ? '' : 'families/${family.id}',
+        'familyPath': family.path,
         'timeZone': _state.displayZone ?? settings.timeZone,
         'dayStartHour': settings.dayStartHour,
         'usesEmulator': usesEmulator,

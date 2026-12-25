@@ -52,6 +52,7 @@ class AppState extends ChangeNotifier {
   static const _zoneKey = 'displayTimeZone';
   static const _otherZoneKey = 'otherTimeZone';
   static const _themeModeKey = 'themeMode';
+  static const _familyKey = 'family';
 
   final AuthService auth;
   final FamilyStore store;
@@ -76,8 +77,10 @@ class AppState extends ChangeNotifier {
       ThemeMode.values.asNameMap()[_prefs.getString(_themeModeKey)] ??
       ThemeMode.system;
 
-  Future<void> setThemeMode(ThemeMode mode) async {
-    await _prefs.setString(_themeModeKey, mode.name);
+  // Preferences change in memory at once and reach the disk later, so the
+  // screen does not wait for the futures.
+  void setThemeMode(ThemeMode mode) {
+    unawaited(_prefs.setString(_themeModeKey, mode.name));
     notifyListeners();
   }
 
@@ -88,12 +91,12 @@ class AppState extends ChangeNotifier {
   /// it is quick.
   String? get otherZone => _prefs.getString(_otherZoneKey) ?? displayZone;
 
-  Future<void> setDisplayZone(String? zone) async {
+  void setDisplayZone(String? zone) {
     if (zone == null) {
-      await _prefs.remove(_zoneKey);
+      unawaited(_prefs.remove(_zoneKey));
     } else {
-      await _prefs.setString(_zoneKey, zone);
-      await _prefs.setString(_otherZoneKey, zone);
+      unawaited(_prefs.setString(_zoneKey, zone));
+      unawaited(_prefs.setString(_otherZoneKey, zone));
     }
     final current = _stage;
     if (current is Ready) {
@@ -117,6 +120,22 @@ class AppState extends ChangeNotifier {
     if (user == null) return _show(const SignedOut());
 
     _show(const Loading());
+    final remembered = _rememberedFamily(user);
+    remembered == null
+        ? await _findFamily(user)
+        : _open(user, remembered, isRemembered: true);
+  }
+
+  /// The family this person last opened here, so that starting the app does not
+  /// wait for the server.
+  Family? _rememberedFamily(User user) =>
+      switch (_prefs.getStringList(_familyKey)) {
+        [final uid, final path] when uid == user.uid => store.familyAt(path),
+        _ => null,
+      };
+
+  Future<void> _findFamily(User user) async {
+    final session = _session;
     try {
       final family = await store.familyOf(user);
       if (session != _session) return;
@@ -129,8 +148,12 @@ class AppState extends ChangeNotifier {
 
   void retry() => _onUser(_user);
 
-  void open(User user, Family family) {
+  void open(User user, Family family) =>
+      _open(user, family, isRemembered: false);
+
+  void _open(User user, Family family, {required bool isRemembered}) {
     final session = ++_session;
+    unawaited(_prefs.setStringList(_familyKey, [user.uid, family.path]));
     _settingsSubscription?.cancel();
     _settingsSubscription = store
         .watchSettings(family)
@@ -145,19 +168,19 @@ class AppState extends ChangeNotifier {
           },
           onError: (Object error) {
             debugPrint('Settings stopped updating: $error');
-            if (session == _session) _show(const LoadFailed());
+            if (session != _session) return;
+            // They may have left this family on another phone.
+            isRemembered ? _findFamily(user) : _show(const LoadFailed());
           },
         );
   }
 
-  Future<void> deleteAccount(User user, Family? family, {String? password}) =>
-      auth.deleteAccount(
-        user,
-        password: password,
-        deleteData: () async {
-          if (family != null) await _leave(user, family);
-        },
-      );
+  Future<void> deleteAccount(User user, Family? family) => auth.deleteAccount(
+    user,
+    deleteData: () async {
+      if (family != null) await _leave(user, family);
+    },
+  );
 
   Future<void> leaveFamily(User user, Family family) async {
     await _leave(user, family);
@@ -168,6 +191,7 @@ class AppState extends ChangeNotifier {
     // Stop listening first: access ends as soon as the person leaves.
     _session++;
     await _settingsSubscription?.cancel();
+    unawaited(_prefs.remove(_familyKey));
     _show(const Loading());
     try {
       await store.leaveFamily(user, family);

@@ -8,17 +8,19 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import 'family_store.dart';
 
-enum SignInMethod { apple, google, password }
-
 /// The person closed the sign-in sheet, so there is nothing to report.
 class SignInCancelled implements Exception {
   const SignInCancelled();
 }
 
 class AuthService {
-  AuthService(this._auth);
+  /// [google] replaces Google's sign-in sheet, for testing.
+  AuthService(this._auth, {Future<AuthCredential> Function()? google}) {
+    _google = google ?? _askGoogle;
+  }
 
   final FirebaseAuth _auth;
+  late final Future<AuthCredential> Function() _google;
   Future<void>? _googleReady;
 
   Stream<User?> get userChanges => _auth.authStateChanges();
@@ -29,33 +31,9 @@ class AuthService {
   Future<void> signInWithGoogle() async =>
       _guard(() async => _auth.signInWithCredential(await _google()));
 
-  Future<void> signInWithPassword(String email, String password) => _guard(
-    () => _auth.signInWithEmailAndPassword(
-      email: email.trim(),
-      password: password,
-    ),
-  );
-
-  Future<void> createAccount(String email, String password) => _guard(
-    () => _auth.createUserWithEmailAndPassword(
-      email: email.trim(),
-      password: password,
-    ),
-  );
-
-  Future<void> sendPasswordReset(String email) =>
-      _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
-
   Future<void> signOut() async {
     await _auth.signOut();
     if (_googleReady != null) await GoogleSignIn.instance.signOut();
-  }
-
-  SignInMethod methodOf(User user) {
-    final providers = user.providerData.map((info) => info.providerId);
-    if (providers.contains('apple.com')) return SignInMethod.apple;
-    if (providers.contains('google.com')) return SignInMethod.google;
-    return SignInMethod.password;
   }
 
   /// Confirms who is asking, runs [deleteData], then deletes the account.
@@ -63,25 +41,16 @@ class AuthService {
   /// happens first: otherwise the data could go while the account stays.
   Future<void> deleteAccount(
     User user, {
-    String? password,
     required Future<void> Function() deleteData,
   }) async {
     await _guard(() async {
       String? appleCode;
-      switch (methodOf(user)) {
-        case SignInMethod.apple:
-          final (credential, code) = await _apple();
-          appleCode = code;
-          await user.reauthenticateWithCredential(credential);
-        case SignInMethod.google:
-          await user.reauthenticateWithCredential(await _google());
-        case SignInMethod.password:
-          await user.reauthenticateWithCredential(
-            EmailAuthProvider.credential(
-              email: user.email!,
-              password: password ?? '',
-            ),
-          );
+      if (user.providerData.any((info) => info.providerId == 'apple.com')) {
+        final (credential, code) = await _apple();
+        appleCode = code;
+        await user.reauthenticateWithCredential(credential);
+      } else {
+        await user.reauthenticateWithCredential(await _google());
       }
       await deleteData();
       if (appleCode != null) {
@@ -111,7 +80,7 @@ class AuthService {
     return (credential, apple.authorizationCode);
   }
 
-  Future<AuthCredential> _google() async {
+  Future<AuthCredential> _askGoogle() async {
     await (_googleReady ??= GoogleSignIn.instance.initialize());
     final account = await GoogleSignIn.instance.authenticate();
     return GoogleAuthProvider.credential(
@@ -134,12 +103,6 @@ class AuthService {
       throw const UserFacingError('Google sign-in failed. Please try again.');
     } on FirebaseAuthException catch (error) {
       throw UserFacingError(switch (error.code) {
-        'invalid-credential' ||
-        'wrong-password' ||
-        'user-not-found' => 'That email and password do not match an account.',
-        'invalid-email' => 'Enter a valid email address.',
-        'email-already-in-use' => 'That email already has an account.',
-        'weak-password' => 'Use a password with at least 6 characters.',
         'user-mismatch' => 'Sign in with the same account you are deleting.',
         'account-exists-with-different-credential' =>
           'That email already uses a different way to sign in.',

@@ -195,7 +195,7 @@ async function askFeatureSettings(config, name) {
 
 function newConfig() {
     return {
-        title: 'Baby Tracker',
+        title: 'Burp Log',
         footer: '',
         basePath: `/${basename(root)}/`,
         firebase: {},
@@ -237,7 +237,7 @@ async function askBasics(config) {
 
 async function firstRun() {
     const config = newConfig();
-    console.log('\nBaby Tracker setup\n');
+    console.log('\nBurp Log setup\n');
     config.firebase = await askFirebaseConfig();
     console.log('');
     await askBasics(config);
@@ -314,7 +314,7 @@ async function editFeatures(config) {
 
 async function menu(config) {
     for (;;) {
-        console.log(`\nBaby Tracker settings (${config.firebase.projectId})`);
+        console.log(`\nBurp Log settings (${config.firebase.projectId})`);
         console.log(`  Sign-in: ${config.allowedEmails.join(', ')}`);
         console.log(`  Birth date: ${config.birthDate}   Time zone: ${config.timeZone}   Units: ${config.defaultUnit}`);
         console.log('\n  1. Features');

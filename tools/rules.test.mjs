@@ -23,7 +23,7 @@ function join(db, uid, code) {
 
 before(async () => {
     env = await initializeTestEnvironment({
-        projectId: 'demo-baby-tracker',
+        projectId: 'demo-burp-log',
         firestore: { rules: firestoreRules(['owner@example.com'], true) },
     });
 });

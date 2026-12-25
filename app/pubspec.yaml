@@ -1,7 +1,7 @@
-name: babytracker
-description: Baby Tracker for iOS.
+name: burp_log
+description: Burp Log for iOS.
 publish_to: 'none'
-version: 1.0.0+8
+version: 1.0.0+9
 
 environment:
   sdk: ^3.13.7

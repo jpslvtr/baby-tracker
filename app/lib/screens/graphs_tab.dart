@@ -203,7 +203,7 @@ class _GraphCard extends StatelessWidget {
       decoration: context.colors.cardBox,
       child: Column(
         children: [
-          const MicroLabel('Baby Tracker Data'),
+          const MicroLabel('Burp Log Data'),
           const SizedBox(height: 12),
           Wrap(
             alignment: WrapAlignment.center,

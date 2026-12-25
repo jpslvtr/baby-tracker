@@ -224,5 +224,5 @@ class EverySecond extends StatelessWidget {
 /// Opens one of the app's public pages, such as "privacy".
 Future<void> openPage(BuildContext context, String page) => attempt(
   context,
-  () => launchUrl(Uri.https('jpslvtr.com', '/babytracker/$page.html')),
+  () => launchUrl(Uri.https('jpslvtr.com', '/burplog/$page.html')),
 );

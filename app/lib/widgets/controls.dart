@@ -9,6 +9,8 @@ enum ButtonTone {
   plain,
   selected,
 
+  outlined,
+
   /// The one main action on a screen.
   primary,
   disabled;
@@ -23,6 +25,11 @@ enum ButtonTone {
         selected => (
           fill: colors.field,
           border: colors.foreground,
+          text: colors.foreground,
+        ),
+        outlined => (
+          fill: colors.card,
+          border: colors.border,
           text: colors.foreground,
         ),
         primary => (

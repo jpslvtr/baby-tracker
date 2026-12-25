@@ -34,6 +34,9 @@ class Family {
 
   /// Null for the website's family, whose access is set outside the app.
   final String? id;
+
+  /// Where its data starts. Empty for the website's family.
+  String get path => id == null ? '' : 'families/$id';
   final CollectionReference<Map<String, dynamic>> entries;
   final CollectionReference<Map<String, dynamic>> vitaminD;
   final DocumentReference<Map<String, dynamic>> _settings;
@@ -61,20 +64,38 @@ class FamilyStore {
 
   /// Null when this person has not created or joined a family yet.
   Future<Family?> familyOf(User user) async {
-    final familyId = (await _userDoc(user).get()).data()?['familyId'];
+    // Asked together, to wait for the server once.
+    final (userDoc, usesWebsite) = await (
+      _userDoc(user).get(),
+      _canReadWebsite(),
+    ).wait;
+    final familyId = userDoc.data()?['familyId'];
     if (familyId is String) return Family.shared(_db, familyId);
+    return usesWebsite ? Family.website(_db) : null;
+  }
+
+  /// True only for the website's listed accounts.
+  Future<bool> _canReadWebsite() async {
     try {
-      // Only the website's listed accounts can read this.
       await _db.doc('meta/lastChange').get();
-      return Family.website(_db);
+      return true;
     } on FirebaseException catch (error) {
-      if (error.code == 'permission-denied') return null;
+      if (error.code == 'permission-denied') return false;
       rethrow;
     }
   }
 
-  Stream<FamilySettings?> watchSettings(Family family) =>
-      family._settings.snapshots().map((doc) {
+  /// The family with this [Family.path].
+  Family familyAt(String path) => path.isEmpty
+      ? Family.website(_db)
+      : Family.shared(_db, path.split('/').last);
+
+  /// Null when the family has no settings yet. While offline, missing settings
+  /// may only mean that this phone has not loaded them, so that sends nothing.
+  Stream<FamilySettings?> watchSettings(Family family) => family._settings
+      .snapshots(includeMetadataChanges: true)
+      .where((doc) => doc.exists || !doc.metadata.isFromCache)
+      .map((doc) {
         final settings = doc.data()?['settings'];
         return FamilySettings.tryParse(
           settings is Map ? Map<String, dynamic>.from(settings) : null,

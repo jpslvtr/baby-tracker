@@ -16,140 +16,75 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final _email = TextEditingController();
-  final _password = TextEditingController();
   bool _busy = false;
-  bool _showEmail = false;
-  bool _creating = false;
 
-  @override
-  void dispose() {
-    _email.dispose();
-    _password.dispose();
-    super.dispose();
-  }
-
-  Future<bool> _run(Future<void> Function(AuthService auth) action) async {
-    if (_busy) return false;
+  Future<void> _run(Future<void> Function(AuthService auth) signIn) async {
     setState(() => _busy = true);
     final auth = context.read<AppState>().auth;
-    final worked = await attempt(context, () => action(auth));
+    await attempt(context, () => signIn(auth));
     if (mounted) setState(() => _busy = false);
-    return worked;
-  }
-
-  Future<void> _resetPassword() async {
-    if (await _run((auth) => auth.sendPasswordReset(_email.text)) && mounted) {
-      showMessage(
-        context,
-        'If that email has an account, a reset link is on its way.',
-      );
-    }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 400),
-          padding: const EdgeInsets.fromLTRB(28, 38, 28, 10),
-          decoration: context.colors.cardBox,
-          child: AbsorbPointer(
-            absorbing: _busy,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Baby Tracker',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.3,
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Scaffold(
+      body: AbsorbPointer(
+        absorbing: _busy,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SafeArea(
+              minimum: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Spacer(),
+                  const Text(
+                    'Burp\nLog',
+                    style: TextStyle(
+                      fontSize: 44,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: -1.5,
+                      height: 1.2,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 15),
-                AppButton(
-                  'Continue with Google',
-                  leading: Image.asset('assets/google_logo.png', height: 20),
-                  tone: ButtonTone.primary,
-                  onPressed: () => _run((auth) => auth.signInWithGoogle()),
-                ),
-                const SizedBox(height: 12),
-                AppButton(
-                  'Continue with Apple',
-                  leading: CustomPaint(
-                    size: const Size(16, 20),
-                    painter: AppleLogoPainter(color: context.colors.card),
+                  const SizedBox(height: 12),
+                  Text(
+                    "Track your baby's day.",
+                    style: TextStyle(fontSize: 15, color: colors.mutedText),
                   ),
-                  tone: ButtonTone.primary,
-                  onPressed: () => _run((auth) => auth.signInWithApple()),
-                ),
-                const SizedBox(height: 12),
-                if (_showEmail)
-                  ..._emailForm()
-                else
+                  const Spacer(),
                   AppButton(
-                    'Use email instead',
-                    onPressed: () => setState(() => _showEmail = true),
+                    'Continue with Google',
+                    leading: Image.asset('assets/google_logo.png', height: 18),
+                    tone: ButtonTone.outlined,
+                    fontSize: 19,
+                    onPressed: () => _run((auth) => auth.signInWithGoogle()),
                   ),
-                SizedBox(
-                  height: 32,
-                  child: _busy
-                      ? const Center(
-                          child: CircularProgressIndicator.adaptive(),
-                        )
-                      : null,
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  AppButton(
+                    'Continue with Apple',
+                    leading: CustomPaint(
+                      size: const Size(16, 20),
+                      painter: AppleLogoPainter(color: colors.card),
+                    ),
+                    tone: ButtonTone.primary,
+                    fontSize: 19,
+                    onPressed: () => _run((auth) => auth.signInWithApple()),
+                  ),
+                ],
+              ),
             ),
-          ),
+            if (_busy)
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: colors.cardBox,
+                child: const CircularProgressIndicator.adaptive(),
+              ),
+          ],
         ),
       ),
-    ),
-  );
-
-  List<Widget> _emailForm() => [
-    LabeledField(
-      'Email',
-      child: TextField(
-        controller: _email,
-        keyboardType: TextInputType.emailAddress,
-        autocorrect: false,
-        autofillHints: const [AutofillHints.email],
-      ),
-    ),
-    LabeledField(
-      'Password',
-      child: TextField(
-        controller: _password,
-        obscureText: true,
-        autofillHints: [
-          _creating ? AutofillHints.newPassword : AutofillHints.password,
-        ],
-      ),
-    ),
-    const SizedBox(height: 12),
-    AppButton(
-      _creating ? 'Create account' : 'Sign in',
-      onPressed: () => _run(
-        (auth) => _creating
-            ? auth.createAccount(_email.text, _password.text)
-            : auth.signInWithPassword(_email.text, _password.text),
-      ),
-    ),
-    TextButton(
-      onPressed: () => setState(() => _creating = !_creating),
-      child: Text(
-        _creating ? 'I already have an account' : 'Create a new account',
-      ),
-    ),
-    if (!_creating)
-      TextButton(
-        onPressed: _resetPassword,
-        child: const Text('Reset password'),
-      ),
-  ];
+    );
+  }
 }
