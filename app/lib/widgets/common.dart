@@ -6,6 +6,7 @@ import '../models/family_settings.dart';
 import '../services/auth_service.dart';
 import '../services/family_clock.dart';
 import '../services/family_store.dart';
+import 'controls.dart';
 
 void showMessage(BuildContext context, String message) =>
     ScaffoldMessenger.of(context)
@@ -121,6 +122,7 @@ Future<DateTime?> _pick(
   var selected = initial;
   return showModalBottomSheet<DateTime>(
     context: context,
+    sheetAnimationStyle: quickSheet,
     builder: (context) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -219,22 +221,8 @@ class EverySecond extends StatelessWidget {
   );
 }
 
-/// Opens one of the app's public pages.
-class PageLink extends StatelessWidget {
-  const PageLink.privacy({super.key})
-    : label = 'Privacy policy',
-      _page = 'privacy';
-  const PageLink.support({super.key}) : label = 'Help', _page = 'support';
-
-  final String label;
-  final String _page;
-
-  @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: () => attempt(
-      context,
-      () => launchUrl(Uri.https('jpslvtr.com', '/babytracker/$_page.html')),
-    ),
-    child: Text(label),
-  );
-}
+/// Opens one of the app's public pages, such as "privacy".
+Future<void> openPage(BuildContext context, String page) => attempt(
+  context,
+  () => launchUrl(Uri.https('jpslvtr.com', '/babytracker/$page.html')),
+);

@@ -161,7 +161,14 @@ The `app` folder has an iPhone app, written in Flutter, with the same tracking. 
 - The accounts on your list see the website's entries. Changes show up on both. The app asks for its settings the first time, since it cannot read `tracker.config.json`.
 - Anyone else can start their own family in the app and invite others with a code. Families cannot see each other or the website's data. This is off by default. Turn it on with setup option `5`, then run `npm run deploy:firestore`.
 
-It also has a Home Screen widget, on iOS 17 and later. The small size shows the time since one thing you choose, and the medium size shows them all. It updates when the app does, and checks for other people's entries about every 30 minutes.
+It also has widgets, on iOS 17 and later, that show the time since anything you track. To choose what one shows, touch and hold it and tap Edit Widget. On the Lock Screen, tap it while customizing.
+
+- Home Screen: small shows one thing, and medium shows up to six.
+- Lock Screen: the round one and the line above the clock show one thing, and the wide one shows up to three.
+
+Widgets update when the app does, and check for other people's entries about every 30 minutes.
+
+In the app, each feature is on or off. Turning one off hides it from the Add tab and keeps past entries, like `archived` on the website.
 
 To build your own copy you need a Mac with Xcode, [Flutter](https://docs.flutter.dev/get-started) and an Apple Developer account:
 

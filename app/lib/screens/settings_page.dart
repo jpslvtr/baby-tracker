@@ -8,6 +8,7 @@ import '../widgets/common.dart';
 import '../widgets/controls.dart';
 import '../widgets/settings_form.dart';
 import 'account_actions.dart';
+import 'add_tab.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -85,84 +86,90 @@ class SettingsPage extends StatelessWidget {
       });
       return const Scaffold();
     }
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              LabeledField(
-                'Appearance on This Phone',
-                child: Row(
-                  spacing: 6,
-                  children: [
-                    for (final (mode, label) in const [
-                      (ThemeMode.system, 'System'),
-                      (ThemeMode.light, 'Light'),
-                      (ThemeMode.dark, 'Dark'),
-                    ])
-                      Expanded(
-                        child: AppButton(
-                          label,
-                          tone: mode == state.themeMode
-                              ? ButtonTone.selected
-                              : ButtonTone.plain,
-                          fontSize: 15,
-                          onPressed: () => state.setThemeMode(mode),
-                        ),
+    return PopScope(
+      // Leaving in the middle of typing still saves what was typed.
+      onPopInvokedWithResult: (_, _) =>
+          FocusManager.instance.primaryFocus?.unfocus(),
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Settings')),
+        body: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Section(
+                  title: 'Appearance on This Phone',
+                  padding: const EdgeInsets.all(12),
+                  child: Segmented<ThemeMode>(
+                    value: state.themeMode,
+                    options: const {
+                      ThemeMode.system: 'System',
+                      ThemeMode.light: 'Light',
+                      ThemeMode.dark: 'Dark',
+                    },
+                    onChanged: state.setThemeMode,
+                  ),
+                ),
+                SettingsForm.edit(
+                  saved: stage.settings,
+                  onChanged: (settings) => saveInBackground(
+                    context,
+                    state.store.saveSettings(stage.family, settings),
+                  ),
+                ),
+                Section.rows(
+                  title: 'Account',
+                  note:
+                      'Signed in as ${stage.user.email ?? 'a private account'}',
+                  rows: [
+                    if (stage.family.canInvite)
+                      SettingRow(
+                        'Invite a family member',
+                        onTap: () => _invite(context, stage),
                       ),
+                    SettingRow('Sign out', onTap: state.auth.signOut),
+                    if (stage.family.canInvite)
+                      SettingRow(
+                        'Leave this family',
+                        onTap: () => _leave(context, stage),
+                      ),
+                    SettingRow(
+                      'Delete account',
+                      color: context.colors.error,
+                      onTap: () =>
+                          deleteAccount(context, stage.user, stage.family),
+                    ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              if (stage.family.canInvite)
-                AppButton(
-                  'Invite a family member',
-                  onPressed: () => _invite(context, stage),
+                Section.rows(
+                  title: 'About',
+                  rows: [
+                    SettingRow(
+                      'Help',
+                      onTap: () => openPage(context, 'support'),
+                    ),
+                    SettingRow(
+                      'Privacy policy',
+                      onTap: () => openPage(context, 'privacy'),
+                    ),
+                    SettingRow(
+                      'Licenses',
+                      onTap: () => showLicensePage(
+                        context: context,
+                        applicationName: 'Baby Tracker',
+                      ),
+                    ),
+                  ],
                 ),
-              SettingsForm(
-                initial: stage.settings,
-                saveLabel: 'Save changes',
-                onSave: (settings) async {
-                  await state.store.saveSettings(stage.family, settings);
-                  if (context.mounted) showMessage(context, 'Saved');
-                },
-              ),
-              const Divider(height: 32),
-              Text(
-                'Signed in as ${stage.user.email ?? 'a private account'}',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: context.colors.mutedText),
-              ),
-              TextButton(
-                onPressed: state.auth.signOut,
-                child: const Text('Sign out'),
-              ),
-              if (stage.family.canInvite)
-                TextButton(
-                  onPressed: () => _leave(context, stage),
-                  child: const Text('Leave this family'),
-                ),
-              TextButton(
-                onPressed: () =>
-                    deleteAccount(context, stage.user, stage.family),
-                child: Text(
-                  'Delete account',
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-              const PageLink.support(),
-              const PageLink.privacy(),
-              TextButton(
-                onPressed: () => showLicensePage(
-                  context: context,
-                  applicationName: 'Baby Tracker',
-                ),
-                child: const Text('Licenses'),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

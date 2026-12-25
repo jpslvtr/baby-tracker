@@ -6,47 +6,95 @@ import '../services/family_clock.dart';
 import 'common.dart';
 import 'controls.dart';
 
-/// Edits a family's settings. Used for both first setup and later changes.
+/// Edits a family's settings. First setup saves them all at once with a
+/// button. After that, each change saves as it is made.
 class SettingsForm extends StatefulWidget {
-  const SettingsForm({
+  /// [hasHistory] is whether the family already has entries.
+  const SettingsForm.setup({
     super.key,
-    required this.initial,
-    required this.saveLabel,
-    required this.onSave,
-  });
+    required bool hasHistory,
+    required Future<void> Function(FamilySettings settings) this.onStart,
+  }) : saved = null,
+       onChanged = null,
+       _keepsHistory = hasHistory;
 
-  /// Null during first setup, when the birth date is still unknown.
-  final FamilySettings? initial;
-  final String saveLabel;
-  final Future<void> Function(FamilySettings settings) onSave;
+  const SettingsForm.edit({
+    super.key,
+    required FamilySettings this.saved,
+    required void Function(FamilySettings settings) this.onChanged,
+  }) : onStart = null,
+       _keepsHistory = true;
+
+  final FamilySettings? saved;
+  final Future<void> Function(FamilySettings settings)? onStart;
+  final void Function(FamilySettings settings)? onChanged;
+
+  /// Whether what is turned off still shows its past entries.
+  final bool _keepsHistory;
 
   @override
   State<SettingsForm> createState() => SettingsFormState();
 }
 
 class SettingsFormState extends State<SettingsForm> {
-  late final _name = TextEditingController(text: widget.initial?.babyName);
-  late final _brands = TextEditingController(
-    text: widget.initial?.brands.join(', '),
-  );
-  late CalendarDay? _birthDate = widget.initial?.birthDate;
-  late String? _zone = widget.initial?.timeZone;
-  late VolumeUnit _unit = widget.initial?.unit ?? VolumeUnit.oz;
-  late FeatureState _breastMilk = widget.initial?.breastMilk ?? FeatureState.on;
-  late FeatureState _formula = widget.initial?.formula ?? FeatureState.on;
-  late FeatureState _solids = widget.initial?.solids ?? FeatureState.off;
-  late FeatureState _sleep = widget.initial?.sleep ?? FeatureState.on;
-  late FeatureState _pumping = widget.initial?.pumping ?? FeatureState.off;
-  late FeatureState _vitaminD = widget.initial?.vitaminD ?? FeatureState.off;
-  late int _dayStart = widget.initial?.dayStartHour ?? 7;
-  late int _nightStart = widget.initial?.nightStartHour ?? 19;
-  late double? _nextFeed = widget.initial?.nextFeedHours;
-  late double _nextPump = widget.initial?.nextPumpHours ?? 4;
-  bool _saving = false;
+  final _name = TextEditingController();
+  final _brands = TextEditingController();
+  CalendarDay? _birthDate;
+  String? _zone;
+  VolumeUnit _unit = VolumeUnit.oz;
+  FeatureState _breastMilk = FeatureState.on;
+  FeatureState _formula = FeatureState.on;
+  FeatureState _sleep = FeatureState.on;
+  late FeatureState _solids = _off;
+  late FeatureState _pumping = _off;
+  late FeatureState _vitaminD = _off;
+  int _dayStart = 7;
+  int _nightStart = 19;
+  double? _nextFeed;
+  double _nextPump = 4;
+  bool _starting = false;
+  bool _isTyping = false;
+
+  FeatureState get _off =>
+      widget._keepsHistory ? FeatureState.archived : FeatureState.off;
 
   /// Fills in the phone's zone during first setup.
   void suggestZone(String zone) {
     if (_zone == null && mounted) setState(() => _zone = zone);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _showSaved();
+  }
+
+  /// Another parent may change the settings while this is open.
+  @override
+  void didUpdateWidget(SettingsForm old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.saved, widget.saved)) _showSaved();
+  }
+
+  void _showSaved() {
+    final saved = widget.saved;
+    if (saved == null) return;
+    _birthDate = saved.birthDate;
+    _zone = saved.timeZone;
+    _unit = saved.unit;
+    _breastMilk = saved.breastMilk;
+    _formula = saved.formula;
+    _solids = saved.solids;
+    _sleep = saved.sleep;
+    _pumping = saved.pumping;
+    _vitaminD = saved.vitaminD;
+    _dayStart = saved.dayStartHour;
+    _nightStart = saved.nightStartHour;
+    _nextFeed = saved.nextFeedHours;
+    _nextPump = saved.nextPumpHours;
+    if (_isTyping) return;
+    _name.text = saved.babyName;
+    _brands.text = saved.brands.join(', ');
   }
 
   @override
@@ -61,125 +109,183 @@ class SettingsFormState extends State<SettingsForm> {
       if (brand.trim().isNotEmpty && brand.trim() != 'Other') brand.trim(),
   }.toList();
 
-  Future<void> _save() async {
+  FamilySettings _settings(CalendarDay birthDate, String zone) {
+    final brands = _splitBrands(_brands.text);
+    final saved = widget.saved;
+    return FamilySettings(
+      babyName: _name.text.trim(),
+      birthDate: birthDate,
+      timeZone: zone,
+      unit: _unit,
+      breastMilk: _breastMilk,
+      formula: _formula,
+      solids: _solids,
+      sleep: _sleep,
+      pumping: _pumping,
+      vitaminD: _vitaminD,
+      brands: brands,
+      // Old bottles keep their brand after it leaves the list.
+      pastBrands: {
+        ...?saved?.pastBrands,
+        ...?saved?.brands,
+      }.difference(brands.toSet()).toList(),
+      dayStartHour: _dayStart,
+      nightStartHour: _nightStart,
+      nextFeedHours: _nextFeed,
+      nextPumpHours: _nextPump,
+    );
+  }
+
+  void _change(VoidCallback change) {
+    setState(change);
+    _saveChange();
+  }
+
+  void _saveChange() {
+    final birthDate = _birthDate;
+    final zone = _zone;
+    if (birthDate == null || zone == null) return;
+    widget.onChanged?.call(_settings(birthDate, zone));
+  }
+
+  Future<void> _start() async {
     final birthDate = _birthDate;
     final zone = _zone;
     if (birthDate == null) {
       return showMessage(context, 'Choose the birth date.');
     }
     if (zone == null) return showMessage(context, 'Choose a time zone.');
-    if (_dayStart >= _nightStart) {
-      return showMessage(context, 'The day must start before the night.');
-    }
-
-    final brands = _splitBrands(_brands.text);
-    final initial = widget.initial;
-    setState(() => _saving = true);
+    setState(() => _starting = true);
     await attempt(
       context,
-      () => widget.onSave(
-        FamilySettings(
-          babyName: _name.text.trim(),
-          birthDate: birthDate,
-          timeZone: zone,
-          unit: _unit,
-          breastMilk: _breastMilk,
-          formula: _formula,
-          solids: _solids,
-          sleep: _sleep,
-          pumping: _pumping,
-          vitaminD: _vitaminD,
-          brands: brands,
-          // Old bottles keep their brand after it leaves the list.
-          pastBrands: {
-            ...?initial?.pastBrands,
-            ...?initial?.brands,
-          }.difference(brands.toSet()).toList(),
-          dayStartHour: _dayStart,
-          nightStartHour: _nightStart,
-          nextFeedHours: _nextFeed,
-          nextPumpHours: _nextPump,
-        ),
-      ),
+      () => widget.onStart!(_settings(birthDate, zone)),
       failure: 'Could not save. Please try again.',
     );
-    if (mounted) setState(() => _saving = false);
+    if (mounted) setState(() => _starting = false);
   }
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      LabeledField(
-        'Baby\'s Name (optional)',
-        child: TextField(
-          controller: _name,
-          textCapitalization: TextCapitalization.words,
+      Section.rows(
+        title: 'Your Baby',
+        rows: [
+          _textRow('Name', _name, hint: 'Optional'),
+          SettingRow.picker(
+            'Birth Date',
+            value: _birthDate == null
+                ? 'Choose'
+                : FamilyClock.fieldDay(_birthDate!),
+            onTap: () async {
+              final now = DateTime.now();
+              final today = CalendarDay(now.year, now.month, now.day);
+              final day = await pickDay(
+                context,
+                initial: _birthDate ?? today,
+                last: today,
+              );
+              if (day != null) _change(() => _birthDate = day);
+            },
+          ),
+          SettingRow.picker(
+            'Time Zone',
+            value: _zone?.split('/').last.replaceAll('_', ' ') ?? 'Choose',
+            onTap: () async {
+              final zone = await pickZone(context);
+              if (zone != null) _change(() => _zone = zone);
+            },
+          ),
+        ],
+      ),
+      Section.rows(
+        title: 'What to Track',
+        note: widget._keepsHistory
+            ? 'Turning something off keeps its past entries.'
+            : null,
+        rows: [
+          _feature('Breast Milk Bottles', _breastMilk, (v) => _breastMilk = v),
+          _feature('Formula Bottles', _formula, (v) => _formula = v),
+          _feature('Sleep', _sleep, (v) => _sleep = v),
+          _feature('Solids', _solids, (v) => _solids = v),
+          _feature('Pumping', _pumping, (v) => _pumping = v),
+          _feature('Vitamin D', _vitaminD, (v) => _vitaminD = v),
+        ],
+      ),
+      if (_breastMilk.isAddable || _formula.isAddable || _pumping.isAddable)
+        Section.rows(
+          title: 'Feeding',
+          note: _formula.isAddable ? 'Separate brands with commas.' : null,
+          rows: [
+            SettingRow(
+              'Units',
+              trailing: Segmented<VolumeUnit>(
+                value: _unit,
+                options: {
+                  for (final unit in VolumeUnit.values) unit: unit.name,
+                },
+                onChanged: (unit) => _change(() => _unit = unit),
+              ),
+            ),
+            if (_formula.isAddable) _textRow('Formula Brands', _brands),
+            if (_breastMilk.isAddable || _formula.isAddable)
+              SettingRow.choice<double?>(
+                context,
+                'Next Feed Times',
+                value: _nextFeed,
+                options: {
+                  null: 'Off',
+                  for (final hours in _hoursWith(_nextFeed))
+                    hours: _every(hours),
+                },
+                onChanged: (hours) => _change(() => _nextFeed = hours),
+              ),
+            if (_pumping.isAddable)
+              SettingRow.choice<double>(
+                context,
+                'Next Pump Times',
+                value: _nextPump,
+                options: {
+                  for (final hours in _hoursWith(_nextPump))
+                    hours: _every(hours),
+                },
+                onChanged: (hours) => _change(() => _nextPump = hours),
+              ),
+          ],
         ),
-      ),
-      PickerField(
-        label: 'Birth Date',
-        value: _birthDate == null ? null : FamilyClock.fieldDay(_birthDate!),
-        onTap: () async {
-          final now = DateTime.now();
-          final today = CalendarDay(now.year, now.month, now.day);
-          final day = await pickDay(
-            context,
-            initial: _birthDate ?? today,
-            last: today,
-          );
-          if (day != null) setState(() => _birthDate = day);
-        },
-      ),
-      PickerField(
-        label: 'Time Zone',
-        value: _zone,
-        onTap: () async {
-          final zone = await pickZone(context);
-          if (zone != null) setState(() => _zone = zone);
-        },
-      ),
-      _choice<VolumeUnit>('Bottle Units', _unit, {
-        for (final unit in VolumeUnit.values) unit: unit.name,
-      }, (value) => _unit = value),
-      const _Heading('What to Track'),
-      const Text('Archived hides a feature from Add but keeps its history.'),
-      _feature('Breast Milk Bottles', _breastMilk, (v) => _breastMilk = v),
-      _feature('Formula Bottles', _formula, (v) => _formula = v),
-      if (_formula.isVisible)
-        LabeledField(
-          'Formula Brands, separated by commas',
-          child: TextField(controller: _brands),
+      if (_sleep.isVisible)
+        Section.rows(
+          title: 'Sleep',
+          rows: [
+            // Each offers only hours that keep the day before the night.
+            SettingRow.choice<int>(
+              context,
+              'Day Starts',
+              value: _dayStart,
+              options: {
+                for (var hour = 0; hour < _nightStart; hour++)
+                  hour: hourLabel(hour),
+              },
+              onChanged: (hour) => _change(() => _dayStart = hour),
+            ),
+            SettingRow.choice<int>(
+              context,
+              'Night Starts',
+              value: _nightStart,
+              options: {
+                for (var hour = _dayStart + 1; hour < 24; hour++)
+                  hour: hourLabel(hour),
+              },
+              onChanged: (hour) => _change(() => _nightStart = hour),
+            ),
+          ],
         ),
-      if (_breastMilk.isAddable || _formula.isAddable)
-        _choice<double?>('Show Next Feed Times', _nextFeed, {
-          null: 'Off',
-          for (final hours in _hoursWith(_nextFeed))
-            hours: 'Every ${_plain(hours)} hours',
-        }, (value) => _nextFeed = value),
-      _feature('Sleep', _sleep, (v) => _sleep = v),
-      if (_sleep.isVisible) ...[
-        _choice<int>('Day Starts', _dayStart, {
-          for (var hour = 0; hour < 24; hour++) hour: hourLabel(hour),
-        }, (value) => _dayStart = value),
-        _choice<int>('Night Starts', _nightStart, {
-          for (var hour = 0; hour < 24; hour++) hour: hourLabel(hour),
-        }, (value) => _nightStart = value),
-      ],
-      _feature('Solids', _solids, (v) => _solids = v),
-      _feature('Pumping', _pumping, (v) => _pumping = v),
-      if (_pumping.isAddable)
-        _choice<double>('Time Between Pumps', _nextPump, {
-          for (final hours in _hoursWith(_nextPump))
-            hours: '${_plain(hours)} hours',
-        }, (value) => _nextPump = value),
-      _feature('Vitamin D', _vitaminD, (v) => _vitaminD = v),
-      const SizedBox(height: 16),
-      AppButton(
-        _saving ? 'Saving...' : widget.saveLabel,
-        tone: ButtonTone.primary,
-        onPressed: _saving ? null : _save,
-      ),
+      if (widget.onStart != null)
+        AppButton(
+          _starting ? 'Saving...' : 'Start tracking',
+          tone: ButtonTone.primary,
+          onPressed: _starting ? null : _start,
+        ),
     ],
   );
 
@@ -191,46 +297,59 @@ class SettingsFormState extends State<SettingsForm> {
   static String _plain(double hours) =>
       hours == hours.roundToDouble() ? '${hours.round()}' : '$hours';
 
+  static String _every(double hours) =>
+      hours == 1 ? 'Every hour' : 'Every ${_plain(hours)} hours';
+
   Widget _feature(
     String label,
-    FeatureState value,
+    FeatureState state,
     void Function(FeatureState) assign,
-  ) => _choice<FeatureState>(label, value, const {
-    FeatureState.on: 'On',
-    FeatureState.archived: 'Archived',
-    FeatureState.off: 'Off',
-  }, assign);
+  ) {
+    void toggle(bool on) => _change(() => assign(on ? FeatureState.on : _off));
+    return SettingRow(
+      label,
+      trailing: Switch.adaptive(
+        value: state.isAddable,
+        activeTrackColor: const Color(0xFF34C759),
+        onChanged: toggle,
+      ),
+      onTap: () => toggle(!state.isAddable),
+    );
+  }
 
-  Widget _choice<T>(
-    String label,
-    T value,
-    Map<T, String> options,
-    void Function(T) assign,
-  ) => LabeledField(
-    label,
-    child: Select<T>(
-      value: value,
-      options: options,
-      onChanged: (picked) => setState(() => assign(picked)),
-    ),
-  );
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 20, bottom: 4),
-    child: Text(text, style: Theme.of(context).textTheme.titleLarge),
-  );
+  /// Saves when the person is done typing, not on every letter.
+  Widget _textRow(String label, TextEditingController text, {String? hint}) =>
+      SettingRow(
+        label,
+        trailing: Focus(
+          canRequestFocus: false,
+          onFocusChange: (focused) {
+            _isTyping = focused;
+            if (!focused) _saveChange();
+          },
+          child: TextField(
+            controller: text,
+            textAlign: TextAlign.right,
+            textCapitalization: TextCapitalization.words,
+            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+            decoration: InputDecoration(
+              hintText: hint,
+              filled: false,
+              contentPadding: EdgeInsets.zero,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+            ),
+          ),
+        ),
+      );
 }
 
 Future<String?> pickZone(BuildContext context) => showModalBottomSheet<String>(
   context: context,
   isScrollControlled: true,
-  useSafeArea: true,
+  sheetAnimationStyle: quickSheet,
+  showDragHandle: true,
   builder: (_) => const _ZoneList(),
 );
 
@@ -256,29 +375,30 @@ class _ZoneListState extends State<_ZoneList> {
         .where((name) => name.toLowerCase().contains(search))
         .toList();
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        MediaQuery.viewInsetsOf(context).bottom,
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: Column(
-        children: [
-          TextField(
-            autofocus: true,
-            decoration: const InputDecoration(hintText: 'Search by city'),
-            onChanged: (value) => setState(() => _search = value),
-          ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: matches.length,
-              itemBuilder: (context, index) => ListTile(
-                title: Text(matches[index].replaceAll('_', ' ')),
-                onTap: () => Navigator.pop(context, matches[index]),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.4,
+        child: Column(
+          children: [
+            TextField(
+              decoration: const InputDecoration(hintText: 'Search by city'),
+              onChanged: (value) => setState(() => _search = value),
+            ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: matches.length,
+                itemBuilder: (context, index) => ListTile(
+                  title: Text(matches[index].replaceAll('_', ' ')),
+                  onTap: () => Navigator.pop(context, matches[index]),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

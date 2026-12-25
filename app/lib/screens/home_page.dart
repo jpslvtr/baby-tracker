@@ -179,10 +179,10 @@ class _ZoneMenu extends StatelessWidget {
         constraints: const BoxConstraints(minWidth: 66),
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: context.colors.box,
+        decoration: context.colors.fieldBox,
         child: Text(
           zoneAbbreviation(shown),
-          style: TextStyle(fontSize: 14, color: context.colors.mutedText),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
     );

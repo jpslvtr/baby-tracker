@@ -112,9 +112,8 @@ class _DataTabState extends State<DataTab> {
                 children: [
                   _weekHeader(settings, today),
                   _WeekCards(ready: widget.ready, week: _week),
-                  const Divider(height: 42),
+                  const SizedBox(height: 20),
                   _filters(settings, today, filter),
-                  const SizedBox(height: 15),
                   if (nearby == null)
                     const Text('Loading...')
                   else if (shown.isEmpty)
@@ -139,7 +138,7 @@ class _DataTabState extends State<DataTab> {
               itemCount: rows.length,
               itemBuilder: (context, index) => switch (rows[index]) {
                 final CalendarDay day => Container(
-                  margin: const EdgeInsets.only(top: 20, bottom: 8),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                   child: MicroLabel(
                     FamilyClock.longDay(day),
                     color: context.colors.mutedText,
@@ -163,61 +162,64 @@ class _DataTabState extends State<DataTab> {
   Widget _weekHeader(FamilySettings settings, CalendarDay today) {
     final canGoBack = settings.birthDate.weekStart < _week;
     final canGoForward = _week < today.weekStart;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            SizedBox(
-              width: 45,
-              child: Tooltip(
-                message: 'Previous week',
-                child: AppButton(
-                  '<',
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  onPressed: canGoBack
-                      ? () => setState(() => _week = _week.addDays(-7))
-                      : null,
+    return Section(
+      title: 'Week',
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 45,
+                child: Tooltip(
+                  message: 'Previous week',
+                  child: AppButton(
+                    '<',
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    onPressed: canGoBack
+                        ? () => setState(() => _week = _week.addDays(-7))
+                        : null,
+                  ),
                 ),
               ),
-            ),
-            Expanded(
-              child: Text(
-                '${FamilyClock.numericDay(_week)} - '
-                '${FamilyClock.numericDay(_week.addDays(6))}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Text(
+                  '${FamilyClock.numericDay(_week)} - '
+                  '${FamilyClock.numericDay(_week.addDays(6))}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
-            SizedBox(
-              width: 45,
-              child: Tooltip(
-                message: 'Next week',
-                child: AppButton(
-                  '>',
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  onPressed: canGoForward
-                      ? () => setState(() => _week = _week.addDays(7))
-                      : null,
+              SizedBox(
+                width: 45,
+                child: Tooltip(
+                  message: 'Next week',
+                  child: AppButton(
+                    '>',
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    onPressed: canGoForward
+                        ? () => setState(() => _week = _week.addDays(7))
+                        : null,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        AppButton(
-          'Current Week',
-          fontSize: 15,
-          padding: const EdgeInsets.all(12),
-          onPressed: canGoForward
-              ? () => setState(() => _week = today.weekStart)
-              : null,
-        ),
-        const SizedBox(height: 12),
-      ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          AppButton(
+            'Current Week',
+            fontSize: 15,
+            padding: const EdgeInsets.all(12),
+            onPressed: canGoForward
+                ? () => setState(() => _week = today.weekStart)
+                : null,
+          ),
+        ],
+      ),
     );
   }
 
@@ -237,9 +239,8 @@ class _DataTabState extends State<DataTab> {
   );
 
   Widget _filters(FamilySettings settings, CalendarDay today, _Filter filter) =>
-      Container(
-        padding: const EdgeInsets.all(12),
-        decoration: context.colors.box,
+      Section(
+        title: 'Entries',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -433,9 +434,11 @@ class _WeekCards extends StatelessWidget {
     final gotVitaminD = vitaminD.contains(day);
     return Container(
       constraints: const BoxConstraints(minWidth: 140),
-      padding: const EdgeInsets.all(10),
-      decoration: context.colors.outline(
-        isToday ? context.colors.foreground : context.colors.border,
+      padding: const EdgeInsets.all(14),
+      decoration: context.colors.cardBox.copyWith(
+        border: Border.all(
+          color: isToday ? context.colors.foreground : context.colors.card,
+        ),
       ),
       child: IntrinsicWidth(
         child: Column(
@@ -547,6 +550,8 @@ class _DayStripState extends State<_DayStrip> {
         },
         child: SingleChildScrollView(
           controller: _scroll,
+          // Cards slide all the way to the edge of the screen.
+          clipBehavior: Clip.none,
           scrollDirection: Axis.horizontal,
           child: IntrinsicHeight(
             child: Row(
@@ -615,15 +620,12 @@ class _Summary extends StatelessWidget {
         ),
     ];
     if (groups.isEmpty) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: context.colors.box,
+    return Section(
+      title: 'Summary',
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MicroLabel('Summary', color: context.colors.foreground),
-          ...groups,
-        ],
+        children: groups,
       ),
     );
   }
@@ -765,9 +767,9 @@ class _EntryCard extends StatelessWidget {
     final entry = this.entry;
     final notes = entry.notes.trim();
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: context.colors.box,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(16),
+      decoration: context.colors.cardBox,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

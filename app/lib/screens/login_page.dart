@@ -55,7 +55,7 @@ class _LoginPageState extends State<LoginPage> {
         child: Container(
           constraints: const BoxConstraints(maxWidth: 400),
           padding: const EdgeInsets.fromLTRB(28, 38, 28, 10),
-          decoration: context.colors.box,
+          decoration: context.colors.cardBox,
           child: AbsorbPointer(
             absorbing: _busy,
             child: Column(
@@ -78,24 +78,23 @@ class _LoginPageState extends State<LoginPage> {
                   onPressed: () => _run((auth) => auth.signInWithGoogle()),
                 ),
                 const SizedBox(height: 12),
-                SignInWithAppleButton(
-                  text: 'Continue with Apple',
-                  style: Theme.of(context).brightness == Brightness.dark
-                      ? SignInWithAppleButtonStyle.white
-                      : SignInWithAppleButtonStyle.black,
-                  height: 48,
-                  borderRadius: corners,
+                AppButton(
+                  'Continue with Apple',
+                  leading: CustomPaint(
+                    size: const Size(16, 20),
+                    painter: AppleLogoPainter(color: context.colors.card),
+                  ),
+                  tone: ButtonTone.primary,
                   onPressed: () => _run((auth) => auth.signInWithApple()),
                 ),
                 const SizedBox(height: 12),
                 if (_showEmail)
                   ..._emailForm()
                 else
-                  TextButton(
+                  AppButton(
+                    'Use email instead',
                     onPressed: () => setState(() => _showEmail = true),
-                    child: const Text('Use email instead'),
                   ),
-                const PageLink.privacy(),
                 SizedBox(
                   height: 32,
                   child: _busy
@@ -132,7 +131,7 @@ class _LoginPageState extends State<LoginPage> {
         ],
       ),
     ),
-    const SizedBox(height: 4),
+    const SizedBox(height: 12),
     AppButton(
       _creating ? 'Create account' : 'Sign in',
       onPressed: () => _run(

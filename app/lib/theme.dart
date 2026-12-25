@@ -11,14 +11,16 @@ abstract final class EntryColors {
   static const sleep = Color(0xFF00897B);
 }
 
-const corners = BorderRadius.all(Radius.circular(8));
+const corners = BorderRadius.all(Radius.circular(12));
+const cardCorners = BorderRadius.all(Radius.circular(20));
 
 /// Mostly grays, so that color is left to mean something: an entry's type, a
 /// line on a graph, or whether something worked.
 class Palette extends ThemeExtension<Palette> {
   const Palette._({
     required this.background,
-    required this.surface,
+    required this.card,
+    required this.field,
     required this.foreground,
     required this.mutedText,
     required this.faintText,
@@ -30,8 +32,9 @@ class Palette extends ThemeExtension<Palette> {
   });
 
   static const dark = Palette._(
-    background: Color(0xFF1B1B1B),
-    surface: Color(0xFF242424),
+    background: Color(0xFF000000),
+    card: Color(0xFF1C1C1E),
+    field: Color(0xFF2C2C2E),
     foreground: Color(0xFFEEEEEE),
     mutedText: Color(0xFFB0B0B0),
     faintText: Color(0xFF8E8E8E),
@@ -43,11 +46,12 @@ class Palette extends ThemeExtension<Palette> {
   );
 
   static const light = Palette._(
-    background: Color(0xFFFFFFFF),
-    surface: Color(0xFFF5F5F5),
+    background: Color(0xFFF2F2F7),
+    card: Color(0xFFFFFFFF),
+    field: Color(0xFFE9E9EE),
     foreground: Color(0xFF1B1B1B),
     mutedText: Color(0xFF555555),
-    faintText: Color(0xFF737373),
+    faintText: Color(0xFF6B6B70),
     disabledText: Color(0xFFB0B0B0),
     border: Color(0xFFDDDDDD),
     success: Color(0xFF2E7D32),
@@ -57,7 +61,12 @@ class Palette extends ThemeExtension<Palette> {
   );
 
   final Color background;
-  final Color surface;
+
+  /// Holds a group of related things, on top of [background].
+  final Color card;
+
+  /// Fills buttons and inputs, on top of either.
+  final Color field;
   final Color foreground;
   final Color mutedText;
   final Color faintText;
@@ -67,7 +76,11 @@ class Palette extends ThemeExtension<Palette> {
   final Color error;
   final Color yellow;
 
-  BoxDecoration get box => outline(border);
+  BoxDecoration get cardBox =>
+      BoxDecoration(color: card, borderRadius: cardCorners);
+
+  BoxDecoration get fieldBox =>
+      BoxDecoration(color: field, borderRadius: corners);
 
   BoxDecoration outline(Color color) => BoxDecoration(
     border: Border.all(color: color),
@@ -96,10 +109,7 @@ ThemeData _theme(Palette colors, ColorScheme base) {
     letterSpacing: -0.3,
     color: colors.foreground,
   );
-  final outlined = RoundedRectangleBorder(
-    side: BorderSide(color: colors.border),
-    borderRadius: const BorderRadius.all(Radius.circular(12)),
-  );
+  const rounded = RoundedRectangleBorder(borderRadius: cardCorners);
   OutlineInputBorder inputOutline(Color color) => OutlineInputBorder(
     borderRadius: corners,
     borderSide: BorderSide(color: color),
@@ -116,10 +126,10 @@ ThemeData _theme(Palette colors, ColorScheme base) {
     ),
     colorScheme: base.copyWith(
       primary: colors.foreground,
-      onPrimary: colors.background,
+      onPrimary: colors.card,
       secondary: colors.foreground,
-      onSecondary: colors.background,
-      surface: colors.background,
+      onSecondary: colors.card,
+      surface: colors.card,
       onSurface: colors.foreground,
       error: colors.error,
     ),
@@ -154,18 +164,18 @@ ThemeData _theme(Palette colors, ColorScheme base) {
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: colors.background,
-      shape: outlined,
+      backgroundColor: colors.card,
+      shape: rounded,
       titleTextStyle: titleStyle,
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: colors.surface,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: colors.border),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+      backgroundColor: colors.card,
+      dragHandleColor: colors.faintText,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
     ),
-    popupMenuTheme: PopupMenuThemeData(color: colors.surface, shape: outlined),
+    popupMenuTheme: PopupMenuThemeData(color: colors.field, shape: rounded),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: colors.foreground,
       contentTextStyle: TextStyle(fontSize: 14, color: colors.background),
@@ -173,11 +183,13 @@ ThemeData _theme(Palette colors, ColorScheme base) {
     dividerTheme: DividerThemeData(color: colors.border, thickness: 1),
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
+      filled: true,
+      fillColor: colors.field,
       hintStyle: TextStyle(color: colors.faintText),
       contentPadding: const EdgeInsets.all(13),
-      border: inputOutline(colors.border),
-      enabledBorder: inputOutline(colors.border),
-      focusedBorder: inputOutline(colors.foreground),
+      border: inputOutline(Colors.transparent),
+      enabledBorder: inputOutline(Colors.transparent),
+      focusedBorder: inputOutline(colors.faintText),
     ),
   );
 }

@@ -13,45 +13,10 @@ struct TimeSinceWidget: Widget {
       kind: "TimeSince", intent: ChooseTracked.self, provider: TimesProvider()
     ) { TimesView(entry: $0) }
     .configurationDisplayName("Time Since")
-    .description("Small shows the one thing you choose. Medium shows everything you track.")
-    .supportedFamilies([.systemSmall, .systemMedium])
-  }
-}
-
-// MARK: Choosing what the small widget shows
-
-/// Offers only what this family tracks.
-struct TrackedOptions: DynamicOptionsProvider {
-  func results() -> [String] {
-    (TimeSinceStore.snapshot?.tracked ?? Tracked.allCases).map(\.choiceLabel)
-  }
-
-  func defaultResult() -> String? {
-    let labels = results()
-    return labels.first { $0 == Tracked.bottle.choiceLabel } ?? labels.first
-  }
-}
-
-struct ChooseTracked: WidgetConfigurationIntent {
-  static let title: LocalizedStringResource = "Time Since"
-
-  /// A label rather than an AppEnum or AppEntity: iOS 26.5 fails to decode
-  /// those here and silently uses the default.
-  @Parameter(title: "Show", optionsProvider: TrackedOptions())
-  var choice: String?
-
-  /// The medium size shows everything, so it has nothing to choose.
-  static var parameterSummary: some ParameterSummary {
-    When(widgetFamily: .equalTo, .systemSmall) {
-      Summary { \.$choice }
-    } otherwise: {
-      Summary()
-    }
-  }
-
-  var tracked: Tracked {
-    let label = choice ?? TrackedOptions().defaultResult()
-    return Tracked.allCases.first { $0.choiceLabel == label } ?? .bottle
+    .description("See how long it has been since each thing you track.")
+    .supportedFamilies([
+      .systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular, .accessoryInline,
+    ])
   }
 }
 
@@ -61,65 +26,181 @@ struct TimesEntry: TimelineEntry {
   let date = Date()
   /// Nil until someone signs in to the app.
   let snapshot: TimeSinceSnapshot?
-  let chosen: Tracked
-
-  static let sample = TimesEntry(
-    snapshot: TimeSinceSnapshot(
-      familyPath: "", timeZone: TimeZone.current.identifier, usesEmulator: false,
-      tracked: [.sleep, .pee, .poo, .bottle],
-      times: [
-        .sleep: TimeSince(since: .now - 4_320), .pee: TimeSince(since: .now - 2_580),
-        .poo: TimeSince(since: .now - 11_100), .bottle: TimeSince(since: .now - 6_300),
-      ]),
-    chosen: .bottle)
-}
-
-/// The app updates the widgets when it is open. This catches entries that
-/// someone else added while it was closed.
-private func freshSnapshot() async -> TimeSinceSnapshot? {
-  guard let saved = TimeSinceStore.snapshot else { return nil }
-  guard let token = TimeSinceStore.refreshToken, let fetcher = EntryFetcher(saved),
-    let times = try? await fetcher.latestTimes(refreshToken: token)
-  else { return saved }
-  // The app may have signed out or switched families in the meantime.
-  guard var current = TimeSinceStore.snapshot, current.familyPath == saved.familyPath else {
-    return TimeSinceStore.snapshot
-  }
-  current.times.merge(times) { $1 }
-  return current
+  let choices: ChooseTracked
 }
 
 private let refreshInterval: TimeInterval = 30 * 60
 
-struct TimesProvider: AppIntentTimelineProvider {
-  func placeholder(in context: Context) -> TimesEntry { .sample }
+/// Recent times come back at once, so a new or edited widget fills in without
+/// waiting for the network. Older ones are checked first, since someone else
+/// may have added entries while the app was closed.
+private func currentSnapshot() async -> TimeSinceSnapshot? {
+  guard let saved = TimeSinceStore.snapshot else { return nil }
+  guard saved.savedAt.addingTimeInterval(refreshInterval) <= .now,
+    let token = TimeSinceStore.refreshToken, let fetcher = EntryFetcher(saved),
+    let fresh = try? await fetcher.refreshed(refreshToken: token)
+  else { return saved }
+  // The app may have saved, signed out or switched families in the meantime.
+  let current = TimeSinceStore.snapshot
+  guard current?.savedAt == saved.savedAt else { return current }
+  TimeSinceStore.snapshot = fresh
+  return fresh
+}
 
-  func snapshot(for intent: ChooseTracked, in context: Context) async -> TimesEntry {
-    guard let saved = TimeSinceStore.snapshot else { return .sample }
-    return TimesEntry(snapshot: saved, chosen: intent.tracked)
+struct TimesProvider: AppIntentTimelineProvider {
+  func placeholder(in context: Context) -> TimesEntry {
+    TimesEntry(snapshot: .sample, choices: ChooseTracked())
   }
 
-  func timeline(for intent: ChooseTracked, in context: Context) async -> Timeline<TimesEntry> {
-    Timeline(
-      entries: [TimesEntry(snapshot: await freshSnapshot(), chosen: intent.tracked)],
-      policy: .after(.now + refreshInterval))
+  func snapshot(for choices: ChooseTracked, in context: Context) async -> TimesEntry {
+    TimesEntry(snapshot: TimeSinceStore.snapshot ?? .sample, choices: choices)
+  }
+
+  func timeline(for choices: ChooseTracked, in context: Context) async -> Timeline<TimesEntry> {
+    let snapshot = await currentSnapshot()
+    let due = (snapshot?.savedAt ?? .now).addingTimeInterval(refreshInterval)
+    // A failed check leaves an old time, so wait a little before trying again.
+    return Timeline(
+      entries: [TimesEntry(snapshot: snapshot, choices: choices)],
+      policy: .after(max(due, .now + 5 * 60)))
+  }
+}
+
+extension TimeSinceSnapshot {
+  static var sample: TimeSinceSnapshot {
+    TimeSinceSnapshot(
+      familyPath: "", timeZone: TimeZone.current.identifier, dayStartHour: 7, usesEmulator: false,
+      savedAt: .now, offered: [.sleep, .pee, .poo, .bottle],
+      times: [
+        Tracked.pee.rawValue: .now - 2_580, Tracked.poo.rawValue: .now - 11_100,
+        Tracked.bottle.rawValue: .now - 6_300,
+      ],
+      sleeps: [Sleep(start: .now - 9_000, end: .now - 4_320)], vitaminDDays: [])
+  }
+}
+
+// MARK: What each one says
+
+enum Reading {
+  /// Counts up from this moment.
+  case since(Date)
+  case total(TimeInterval)
+  case done(Bool)
+  case missing
+}
+
+extension TimeSinceSnapshot {
+  private var isAsleep: Bool { sleeps.first.map { $0.end == nil } ?? false }
+
+  func label(_ tracked: Tracked) -> String {
+    switch tracked {
+    case .sleep: isAsleep ? "Time Asleep" : "Time Awake"
+    case .sleepToday: "Sleep Time (\(dayStartHour % 12 == 0 ? 12 : dayStartHour % 12)\(dayStartHour < 12 ? "am" : "pm")+)"
+    default: tracked.choiceLabel
+    }
+  }
+
+  /// Fits a Lock Screen widget.
+  func shortLabel(_ tracked: Tracked) -> String {
+    switch tracked {
+    case .sleep: isAsleep ? "Asleep" : "Awake"
+    case .sleepToday: "Slept"
+    case .diaper: "Diaper"
+    case .pee: "Pee"
+    case .poo: "Poo"
+    case .bottle: "Bottle"
+    case .breastMilk: "Milk"
+    case .formula: "Formula"
+    case .solids: "Solids"
+    case .pump: "Pump"
+    case .vitaminD: "Vit D"
+    }
+  }
+
+  func reading(_ tracked: Tracked) -> Reading {
+    switch tracked {
+    case .sleep:
+      return sleeps.first.map { .since($0.end ?? $0.start) } ?? .missing
+    case .sleepToday:
+      let now = Date()
+      guard
+        let dayStart = calendar.date(bySettingHour: dayStartHour, minute: 0, second: 0, of: now)
+      else { return .missing }
+      let total = sleeps.filter { $0.start >= dayStart }
+        .reduce(0) { $0 + ($1.end ?? now).timeIntervalSince($1.start) }
+      return isAsleep && total > 0 ? .since(now - total) : .total(total)
+    case .vitaminD:
+      return .done(vitaminDDays.contains(dayName(.now)))
+    default:
+      return times[tracked.rawValue].map { .since($0) } ?? .missing
+    }
+  }
+}
+
+extension Reading {
+  private static let month: TimeInterval = 30 * 24 * 3600
+
+  var text: Text {
+    switch self {
+    // The system shortens months, so long gaps are written out here.
+    case .since(let date) where date.timeIntervalSinceNow < -Self.month:
+      let formatter = DateComponentsFormatter()
+      formatter.unitsStyle = .full
+      formatter.allowedUnits = [.month, .day]
+      return Text(formatter.string(from: date, to: .now) ?? "")
+    // The system keeps this counting without reloading the widget.
+    case .since(let date): return Text(date, style: .relative)
+    case .total(let seconds):
+      return Text(
+        Duration.seconds(seconds).formatted(
+          .units(allowed: [.hours, .minutes], width: .abbreviated)))
+    case .done(let done): return Text(done ? "Given today" : "Not yet today")
+    case .missing: return Text("None recently")
+    }
+  }
+
+  /// For the round Lock Screen widget, such as "2:10:05".
+  var compactText: Text {
+    switch self {
+    case .since(let date) where date.timeIntervalSinceNow < -4 * 24 * 3600:
+      return Text("\(Int(-date.timeIntervalSinceNow / (24 * 3600)))d")
+    case .since(let date): return Text(date, style: .timer)
+    case .total(let seconds):
+      return Text(Duration.seconds(seconds).formatted(.time(pattern: .hourMinute)))
+    case .done(let done): return Text(Image(systemName: done ? "checkmark" : "xmark"))
+    case .missing: return Text("-")
+    }
   }
 }
 
 // MARK: Views
 
-extension Tracked {
-  var choiceLabel: String { self == .sleep ? "Time Awake or Asleep" : label(isOngoing: false) }
+struct TimesView: View {
+  @Environment(\.widgetFamily) private var family
+  let entry: TimesEntry
 
-  func label(isOngoing: Bool) -> String {
-    switch self {
-    case .sleep: isOngoing ? "Time Asleep" : "Time Awake"
-    case .pee: "Last Pee"
-    case .poo: "Last Poo"
-    case .bottle: "Last Bottle"
-    case .solids: "Last Solids"
-    case .pump: "Last Pump"
+  var body: some View {
+    Group {
+      if let snapshot = entry.snapshot {
+        let one = entry.choices.one(from: snapshot.offered)
+        switch family {
+        case .systemMedium:
+          GridView(snapshot: snapshot, shown: entry.choices.several(6, from: snapshot.offered))
+        case .accessoryRectangular:
+          RowsView(snapshot: snapshot, shown: entry.choices.several(3, from: snapshot.offered))
+        case .accessoryCircular: RoundView(snapshot: snapshot, tracked: one)
+        case .accessoryInline:
+          Text("\(snapshot.shortLabel(one)) \(snapshot.reading(one).text)")
+        default: OneView(snapshot: snapshot, tracked: one)
+        }
+      } else {
+        Text("Open Baby Tracker to start")
+          .font(.system(size: 13))
+          .foregroundStyle(.secondary)
+          .minimumScaleFactor(0.5)
+      }
     }
+    .containerBackground(Color("WidgetBackground"), for: .widget)
   }
 }
 
@@ -137,99 +218,96 @@ struct MicroLabel: View {
   }
 }
 
-struct SinceText: View {
-  let since: Date?
-  let size: CGFloat
-  var missing = "None yet"
-
-  var body: some View {
-    Group {
-      // The system keeps this counting without reloading the widget.
-      if let since { Text(since, style: .relative) } else { Text(missing) }
-    }
-    .font(.system(size: size, weight: .semibold))
-    .monospacedDigit()
-    .minimumScaleFactor(0.6)
-  }
-}
-
-struct SignInHint: View {
-  var body: some View {
-    Text("Open Baby Tracker to sign in.")
-      .font(.system(size: 13))
-      .foregroundStyle(.secondary)
-      .containerBackground(Color("WidgetBackground"), for: .widget)
-  }
-}
-
-struct TimesView: View {
-  @Environment(\.widgetFamily) private var family
-  let entry: TimesEntry
-
-  var body: some View {
-    if family == .systemSmall { OneView(entry: entry) } else { AllView(entry: entry) }
+extension Text {
+  fileprivate func reading(size: CGFloat, lines: Int = 1) -> some View {
+    font(.system(size: size, weight: .semibold))
+      .monospacedDigit()
+      .lineLimit(lines)
+      .minimumScaleFactor(0.6)
   }
 }
 
 struct OneView: View {
-  let entry: TimesEntry
+  let snapshot: TimeSinceSnapshot
+  let tracked: Tracked
 
   var body: some View {
-    if let snapshot = entry.snapshot {
-      let time = snapshot.times[entry.chosen] ?? TimeSince()
-      VStack(alignment: .leading, spacing: 6) {
-        MicroLabel(text: entry.chosen.label(isOngoing: time.isOngoing))
-        SinceText(
-          since: time.since, size: 26,
-          missing: snapshot.tracked.contains(entry.chosen) ? "None yet" : "Not tracked"
-        ).lineLimit(2)
-        Spacer(minLength: 0)
-        if let since = time.since {
-          Text("Since \(since.formatted(style(snapshot)))")
-            .font(.system(size: 12))
-            .foregroundStyle(.secondary)
-        }
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .containerBackground(Color("WidgetBackground"), for: .widget)
-    } else {
-      SignInHint()
+    VStack(alignment: .leading, spacing: 6) {
+      MicroLabel(text: snapshot.label(tracked))
+      snapshot.reading(tracked).text.reading(size: 30, lines: 3)
     }
-  }
-
-  private func style(_ snapshot: TimeSinceSnapshot) -> Date.FormatStyle {
-    var style = Date.FormatStyle(date: .omitted, time: .shortened)
-    style.timeZone = TimeZone(identifier: snapshot.timeZone) ?? .current
-    return style
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 }
 
-struct AllView: View {
-  let entry: TimesEntry
+struct GridView: View {
+  let snapshot: TimeSinceSnapshot
+  let shown: [Tracked]
 
   var body: some View {
-    if let snapshot = entry.snapshot {
-      let rows = stride(from: 0, to: snapshot.tracked.count, by: 2).map {
-        Array(snapshot.tracked[$0..<min($0 + 2, snapshot.tracked.count)])
-      }
-      VStack(spacing: 0) {
-        ForEach(rows, id: \.self) { row in
-          HStack(spacing: 12) {
-            ForEach(row, id: \.self) { tracked in
-              let time = snapshot.times[tracked] ?? TimeSince()
-              VStack(alignment: .leading, spacing: 1) {
-                MicroLabel(text: tracked.label(isOngoing: time.isOngoing))
-                SinceText(since: time.since, size: 17).lineLimit(1)
-              }
-              .frame(maxWidth: .infinity, alignment: .leading)
+    VStack(spacing: 0) {
+      ForEach(Array(stride(from: 0, to: shown.count, by: 2)), id: \.self) { start in
+        HStack(spacing: 12) {
+          ForEach(start..<min(start + 2, shown.count), id: \.self) { index in
+            VStack(alignment: .leading, spacing: 1) {
+              MicroLabel(text: snapshot.label(shown[index]))
+              snapshot.reading(shown[index]).text.reading(size: 17)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
           }
-          .frame(maxHeight: .infinity)
+        }
+        .frame(maxHeight: .infinity)
+      }
+    }
+  }
+}
+
+/// The wide Lock Screen widget.
+struct RowsView: View {
+  let snapshot: TimeSinceSnapshot
+  let shown: [Tracked]
+
+  var body: some View {
+    if shown.count == 1 {
+      VStack(alignment: .leading, spacing: 2) {
+        MicroLabel(text: snapshot.label(shown[0]))
+        snapshot.reading(shown[0]).text.reading(size: 20)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    } else {
+      VStack(spacing: 2) {
+        ForEach(shown.indices, id: \.self) { index in
+          HStack(spacing: 4) {
+            Text(snapshot.shortLabel(shown[index]))
+              .font(.system(size: 13))
+              .fixedSize()
+            snapshot.reading(shown[index]).text.reading(size: 13)
+              .multilineTextAlignment(.trailing)
+              .frame(maxWidth: .infinity, alignment: .trailing)
+          }
         }
       }
-      .containerBackground(Color("WidgetBackground"), for: .widget)
-    } else {
-      SignInHint()
+    }
+  }
+}
+
+/// The round Lock Screen widget.
+struct RoundView: View {
+  let snapshot: TimeSinceSnapshot
+  let tracked: Tracked
+
+  var body: some View {
+    ZStack {
+      AccessoryWidgetBackground()
+      VStack(spacing: 0) {
+        Text(snapshot.shortLabel(tracked))
+          .font(.system(size: 10))
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+        snapshot.reading(tracked).compactText.reading(size: 14)
+          .multilineTextAlignment(.center)
+      }
+      .padding(.horizontal, 4)
     }
   }
 }

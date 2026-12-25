@@ -329,7 +329,7 @@ class _EntryFormState extends State<EntryForm> {
             ],
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 12),
         if (onCancel == null)
           AppButton('Add Entry', tone: ButtonTone.primary, onPressed: _submit)
         else

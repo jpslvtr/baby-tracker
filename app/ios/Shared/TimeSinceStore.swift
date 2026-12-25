@@ -1,26 +1,60 @@
 import Foundation
 import Security
 
-/// One thing the app times. The raw values are what the app sends.
+/// Everything a widget can show. The names match Tracked in Dart.
 enum Tracked: String, Codable, CaseIterable {
-  case sleep, pee, poo, bottle, solids, pump
+  case sleep, sleepToday, diaper, pee, poo, bottle, breastMilk, formula, solids, pump, vitaminD
 }
 
-struct TimeSince: Codable {
-  var since: Date?
-  /// Only for sleep: whether `since` is when it began rather than ended.
-  var isOngoing = false
+struct Sleep: Codable {
+  var start: Date
+  /// Nil while the baby is still asleep.
+  var end: Date?
 }
 
-/// What the widgets show, and where to look for newer entries.
+/// What the widgets show, and where to look for newer entries. The app sends
+/// this as JSON.
 struct TimeSinceSnapshot: Codable {
   /// Empty for the website's family, which lives at the top of the database.
   var familyPath: String
   var timeZone: String
+  var dayStartHour: Int
   var usesEmulator: Bool
-  /// In the order the app shows them.
-  var tracked: [Tracked]
-  var times: [Tracked: TimeSince]
+  /// When everything below was last known to be current.
+  var savedAt: Date
+  /// What this family tracks, in the order the app shows it.
+  var offered: [Tracked]
+  /// When each last happened, by `Tracked` name.
+  var times: [String: Date]
+  /// Newest first.
+  var sleeps: [Sleep]
+  /// Recent days it was given, such as "2026-12-24".
+  var vitaminDDays: [String]
+}
+
+extension TimeSinceSnapshot {
+  init(json: Data) throws {
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .millisecondsSince1970
+    self = try decoder.decode(Self.self, from: json)
+  }
+
+  func json() throws -> Data {
+    let encoder = JSONEncoder()
+    encoder.dateEncodingStrategy = .millisecondsSince1970
+    return try encoder.encode(self)
+  }
+
+  var calendar: Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: timeZone) ?? .current
+    return calendar
+  }
+
+  func dayName(_ date: Date) -> String {
+    let day = calendar.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", day.year!, day.month!, day.day!)
+  }
 }
 
 /// Shared by the app and its widgets through their app group.
@@ -36,14 +70,8 @@ enum TimeSinceStore {
   private static var defaults: UserDefaults? { UserDefaults(suiteName: group) }
 
   static var snapshot: TimeSinceSnapshot? {
-    get {
-      defaults?.data(forKey: snapshotKey).flatMap {
-        try? JSONDecoder().decode(TimeSinceSnapshot.self, from: $0)
-      }
-    }
-    set {
-      defaults?.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: snapshotKey)
-    }
+    get { defaults?.data(forKey: snapshotKey).flatMap { try? TimeSinceSnapshot(json: $0) } }
+    set { defaults?.set(try? newValue?.json(), forKey: snapshotKey) }
   }
 
   /// Lets the widgets read entries while the app is closed.

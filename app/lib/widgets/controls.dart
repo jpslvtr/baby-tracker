@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -10,22 +13,26 @@ enum ButtonTone {
   primary,
   disabled;
 
-  ({Color? fill, Color border, Color text}) _colorsIn(Palette colors) =>
+  ({Color fill, Color border, Color text}) _colorsIn(Palette colors) =>
       switch (this) {
-        plain => (fill: null, border: colors.border, text: colors.mutedText),
+        plain => (
+          fill: colors.field,
+          border: colors.field,
+          text: colors.foreground,
+        ),
         selected => (
-          fill: null,
+          fill: colors.field,
           border: colors.foreground,
           text: colors.foreground,
         ),
         primary => (
           fill: colors.foreground,
           border: colors.foreground,
-          text: colors.background,
+          text: colors.card,
         ),
         disabled => (
-          fill: null,
-          border: colors.border,
+          fill: colors.field,
+          border: colors.field,
           text: colors.disabledText,
         ),
       };
@@ -79,7 +86,6 @@ class _AppButtonState extends State<AppButton> {
     final tone = (enabled ? widget.tone : ButtonTone.disabled)._colorsIn(
       colors,
     );
-    final text = _pressed && tone.fill == null ? colors.foreground : tone.text;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -97,16 +103,14 @@ class _AppButtonState extends State<AppButton> {
           alignment: Alignment.center,
           padding: widget.padding,
           decoration: BoxDecoration(
-            color: _pressed && tone.fill != null ? colors.mutedText : tone.fill,
-            border: Border.all(
-              color: _pressed && tone.fill == null
-                  ? colors.faintText
-                  : tone.border,
-            ),
+            color: _pressed
+                ? Color.lerp(tone.fill, tone.text, 0.25)
+                : tone.fill,
+            border: Border.all(color: tone.border),
             borderRadius: corners,
           ),
           child: widget.icon != null
-              ? Icon(widget.icon, size: 18, color: text)
+              ? Icon(widget.icon, size: 18, color: tone.text)
               : Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   spacing: 10,
@@ -118,11 +122,9 @@ class _AppButtonState extends State<AppButton> {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: widget.fontSize,
-                          fontWeight: tone.fill == null
-                              ? null
-                              : FontWeight.w600,
+                          fontWeight: FontWeight.w600,
                           height: 1.2,
-                          color: text,
+                          color: tone.text,
                         ),
                       ),
                     ),
@@ -213,6 +215,7 @@ class LabeledField extends StatelessWidget {
   );
 }
 
+/// A field that offers a short list of choices.
 class Select<T> extends StatelessWidget {
   const Select({
     super.key,
@@ -226,26 +229,302 @@ class Select<T> extends StatelessWidget {
   final void Function(T value) onChanged;
 
   @override
-  Widget build(BuildContext context) => DropdownButtonFormField<T>(
-    // The field keeps its own copy of the value, so start over when it changes.
-    key: ValueKey(value),
-    initialValue: value,
-    isExpanded: true,
-    icon: Icon(Icons.expand_more, color: context.colors.faintText),
-    iconSize: 18,
-    decoration: const InputDecoration(
-      contentPadding: EdgeInsets.symmetric(vertical: 12, horizontal: 9),
-    ),
-    borderRadius: corners,
-    dropdownColor: context.colors.surface,
-    items: [
-      for (final option in options.entries)
-        DropdownMenuItem(
-          value: option.key,
-          child: Text(option.value, overflow: TextOverflow.ellipsis),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: InkWell(
+      onTap: () => pickOption(context, value, options, onChanged),
+      borderRadius: corners,
+      child: Container(
+        height: 46,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: context.colors.fieldBox,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                options[value] ?? '',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16),
+              ),
+            ),
+            const _PickerIcon(),
+          ],
         ),
+      ),
+    ),
+  );
+}
+
+class _PickerIcon extends StatelessWidget {
+  const _PickerIcon();
+
+  @override
+  Widget build(BuildContext context) =>
+      Icon(Icons.unfold_more, size: 18, color: context.colors.faintText);
+}
+
+const quickSheet = AnimationStyle(
+  duration: Duration(milliseconds: 220),
+  reverseDuration: Duration(milliseconds: 160),
+);
+
+/// Slides up a list that takes one tap, never more than half the screen.
+Future<void> pickOption<T>(
+  BuildContext context,
+  T current,
+  Map<T, String> options,
+  void Function(T value) onPicked,
+) async {
+  const rowHeight = 50.0;
+  final keys = options.keys.toList();
+  final fullHeight = keys.length * rowHeight;
+  final height = min(fullHeight, MediaQuery.sizeOf(context).height * 0.4);
+  final currentTop = keys.indexOf(current) * rowHeight;
+  final scroll = ScrollController(
+    initialScrollOffset: (currentTop - (height - rowHeight) / 2).clamp(
+      0,
+      fullHeight - height,
+    ),
+  );
+  FocusManager.instance.primaryFocus?.unfocus();
+  // Wrapped, because null can be one of the choices.
+  final picked = await showModalBottomSheet<(T,)>(
+    context: context,
+    sheetAnimationStyle: quickSheet,
+    showDragHandle: true,
+    builder: (sheet) => SafeArea(
+      child: SizedBox(
+        height: height,
+        child: ListView.builder(
+          controller: scroll,
+          itemExtent: rowHeight,
+          itemCount: keys.length,
+          itemBuilder: (_, index) {
+            final isCurrent = keys[index] == current;
+            return Semantics(
+              button: true,
+              selected: isCurrent,
+              child: InkWell(
+                onTap: () => Navigator.pop(sheet, (keys[index],)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          options[keys[index]]!,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: isCurrent ? FontWeight.w600 : null,
+                          ),
+                        ),
+                      ),
+                      if (isCurrent) const Icon(Icons.check, size: 20),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ),
+  );
+  scroll.dispose();
+  if (picked != null && context.mounted) onPicked(picked.$1);
+}
+
+/// A few choices side by side.
+class Segmented<T extends Object> extends StatelessWidget {
+  const Segmented({
+    super.key,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final T value;
+  final Map<T, String> options;
+  final void Function(T value) onChanged;
+
+  @override
+  Widget build(BuildContext context) => CupertinoSlidingSegmentedControl<T>(
+    groupValue: value,
+    backgroundColor: context.colors.field,
+    thumbColor: Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF636366)
+        : context.colors.card,
+    children: {
+      for (final MapEntry(:key, value: label) in options.entries)
+        key: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 15, color: context.colors.foreground),
+          ),
+        ),
+    },
+    onValueChanged: (picked) => onChanged(picked!),
+  );
+}
+
+/// A rounded card, with an optional heading above it and a note below.
+class Section extends StatelessWidget {
+  const Section({
+    super.key,
+    this.title,
+    this.note,
+    this.padding = const EdgeInsets.all(16),
+    required this.child,
+  });
+
+  /// One [SettingRow] or similar per line, with lines between them.
+  Section.rows({super.key, this.title, this.note, required List<Widget> rows})
+    : padding = EdgeInsets.zero,
+      child = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, row) in rows.indexed) ...[
+            if (index > 0) const Divider(height: 1, indent: 16),
+            row,
+          ],
+        ],
+      );
+
+  final String? title;
+  final String? note;
+  final EdgeInsets padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 16, bottom: 8),
+            child: Text(
+              title!,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: context.colors.mutedText,
+              ),
+            ),
+          ),
+        Material(
+          color: context.colors.card,
+          borderRadius: cardCorners,
+          clipBehavior: Clip.antiAlias,
+          child: Padding(padding: padding, child: child),
+        ),
+        if (note != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              note!,
+              style: TextStyle(fontSize: 13, color: context.colors.faintText),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// One line of a [Section.rows]: a name on the left, its control on the right.
+class SettingRow extends StatelessWidget {
+  const SettingRow(
+    this.label, {
+    super.key,
+    this.trailing,
+    this.onTap,
+    this.color,
+  });
+
+  /// Shows [value], and opens a picker when tapped.
+  SettingRow.picker(
+    this.label, {
+    super.key,
+    required String value,
+    required VoidCallback this.onTap,
+  }) : color = null,
+       trailing = _PickedValue(value);
+
+  static SettingRow choice<T>(
+    BuildContext context,
+    String label, {
+    required T value,
+    required Map<T, String> options,
+    required void Function(T value) onChanged,
+  }) => SettingRow.picker(
+    label,
+    value: options[value] ?? '',
+    onTap: () => pickOption(context, value, options, onChanged),
+  );
+
+  final String label;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: onTap != null,
+    child: MergeSemantics(
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 50),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: Row(
+            spacing: 12,
+            children: [
+              if (trailing case final trailing?) ...[
+                Text(label, style: TextStyle(fontSize: 16, color: color)),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: trailing,
+                  ),
+                ),
+              ] else
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(fontSize: 16, color: color),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _PickedValue extends StatelessWidget {
+  const _PickedValue(this.value);
+
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.end,
+    spacing: 4,
+    children: [
+      Flexible(
+        child: Text(
+          value,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 16, color: context.colors.mutedText),
+        ),
+      ),
+      const _PickerIcon(),
     ],
-    onChanged: (picked) => onChanged(picked as T),
   );
 }
 
@@ -274,7 +553,7 @@ class PickerField extends StatelessWidget {
         borderRadius: corners,
         child: Container(
           height: 46,
-          decoration: context.colors.box,
+          decoration: context.colors.fieldBox,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -329,7 +608,7 @@ class CheckRow extends StatelessWidget {
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 side: BorderSide(color: context.colors.faintText),
                 activeColor: context.colors.foreground,
-                checkColor: context.colors.background,
+                checkColor: context.colors.card,
                 shape: const RoundedRectangleBorder(
                   borderRadius: BorderRadius.all(Radius.circular(4)),
                 ),

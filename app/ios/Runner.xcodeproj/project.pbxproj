@@ -27,6 +27,7 @@
 		BD970FC775768A91CC22BA75 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 8252DA526D6EC192B259540B /* GoogleService-Info.plist */; };
 		CBF96029DEFFB5310246356B /* TimeSinceWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1D3C4E92A080879B415ACC0 /* TimeSinceWidget.swift */; };
 		DA2CF7008C933A9C982C76DE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7B2A9297261761F6F8097F36 /* Assets.xcassets */; };
+		EAD189BC8D61F5D6C6C09167 /* ChooseTracked.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2F023D78DA581F9DF9D2404 /* ChooseTracked.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -105,6 +106,7 @@
 		C20730178EDE9B2FA776623C /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
 		C6A1AED5369CA5556BFE31C0 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		E1D3C4E92A080879B415ACC0 /* TimeSinceWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimeSinceWidget.swift; sourceTree = "<group>"; };
+		E2F023D78DA581F9DF9D2404 /* ChooseTracked.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChooseTracked.swift; sourceTree = "<group>"; };
 		E54C65AC0D936029C8FBC3BA /* TimeSinceWidget.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = TimeSinceWidget.xcconfig; sourceTree = "<group>"; };
 		FEFA72F574FC5AB8E2C0E6B3 /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -249,6 +251,7 @@
 				C6A1AED5369CA5556BFE31C0 /* Info.plist */,
 				AE2E032A030D66D093490A08 /* TimeSinceWidget.entitlements */,
 				E54C65AC0D936029C8FBC3BA /* TimeSinceWidget.xcconfig */,
+				E2F023D78DA581F9DF9D2404 /* ChooseTracked.swift */,
 			);
 			name = TimeSinceWidget;
 			path = TimeSinceWidget;
@@ -518,6 +521,7 @@
 				82E88FFE873006CAF8312B0F /* TimeSinceStore.swift in Sources */,
 				CBF96029DEFFB5310246356B /* TimeSinceWidget.swift in Sources */,
 				8EF12748B6115004E7B2F3ED /* EntryFetcher.swift in Sources */,
+				EAD189BC8D61F5D6C6C09167 /* ChooseTracked.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

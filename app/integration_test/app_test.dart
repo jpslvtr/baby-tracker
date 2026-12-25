@@ -77,6 +77,27 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Finder option(String text) => find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text(text),
+    );
+
+    /// Scrolls the open list until [text] shows, then picks it.
+    Future<void> pick(String text) async {
+      await waitFor(find.byType(BottomSheet));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        option(text),
+        50,
+        scrollable: find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tap(option(text));
+      await waitUntilGone(find.byType(BottomSheet));
+    }
+
     Future<void> choose(String label, String option) async {
       await tap(
         find.descendant(
@@ -84,12 +105,28 @@ void main() {
             of: find.text(label.toUpperCase()),
             matching: find.byType(LabeledField),
           ),
-          matching: find.byWidgetPredicate(
-            (widget) => widget is DropdownButtonFormField,
-          ),
+          matching: find.byWidgetPredicate((widget) => widget is Select),
         ),
       );
-      await tap(find.text(option).last);
+      await pick(option);
+    }
+
+    Finder settingRow(String label) => find.widgetWithText(SettingRow, label);
+    bool isOn(String label) => tester
+        .widget<Switch>(
+          find.descendant(of: settingRow(label), matching: find.byType(Switch)),
+        )
+        .value;
+
+    Future<void> typeSetting(String label, String text) async {
+      final box = find.descendant(
+        of: settingRow(label),
+        matching: find.byType(TextField),
+      );
+      await tap(box);
+      await tester.enterText(box, text);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
     }
 
     Future<void> add(String type) => choose('Entry Type', type);
@@ -142,14 +179,18 @@ void main() {
     await waitFor(find.text('Choose the birth date.'));
 
     // Set up with every feature on.
-    await type('Baby\'s Name (optional)', 'Robin');
-    await openPicker('Birth Date');
+    await typeSetting('Name', 'Robin');
+    await tap(settingRow('Birth Date'));
     await tapText('Done');
-    await type('Formula Brands, separated by commas', 'Brand A, Brand B');
-    await choose('Show Next Feed Times', 'Every 3 hours');
-    await choose('Solids', 'On');
-    await choose('Pumping', 'On');
-    await choose('Vitamin D', 'On');
+    await tap(settingRow('Solids'));
+    await tap(settingRow('Pumping'));
+    await tap(settingRow('Vitamin D'));
+    await typeSetting('Formula Brands', 'Brand A, Brand B');
+    await tap(settingRow('Next Feed Times'));
+    await pick('Every 3 hours');
+    await tap(settingRow('Day Starts'));
+    expect(option('7pm'), findsNothing);
+    await pick('7am');
     await tapText('Start tracking');
     await waitFor(find.text("Robin's Tracker"));
 
@@ -179,10 +220,10 @@ void main() {
     await waitFor(find.text('Amount must be greater than 0'));
     await type('Amount', '4');
     await tapText('oz');
-    await tap(find.text('ml').last);
+    await pick('ml');
     expect(find.text('118.29'), findsOneWidget);
     await tapText('ml');
-    await tap(find.text('oz').last);
+    await pick('oz');
     await type('Amount', '4.5');
     await choose('Type', 'Brand B');
     await type('Notes', 'half asleep');
@@ -282,9 +323,9 @@ void main() {
     await tap(find.byIcon(Icons.settings));
     Brightness brightness() =>
         Theme.of(tester.element(find.text('Settings'))).brightness;
-    await tap(button('Dark'));
+    await tapText('Dark');
     expect(brightness(), Brightness.dark);
-    await tap(button('Light'));
+    await tapText('Light');
     expect(brightness(), Brightness.light);
 
     // Invite a second parent.
@@ -292,16 +333,46 @@ void main() {
     await waitFor(find.byType(SelectableText));
     final code = tester.widget<SelectableText>(find.byType(SelectableText));
     await tapText('Copy and close');
-    await choose('Pumping', 'Archived');
-    await tapText('Save changes');
-    await waitFor(find.text('Saved'));
+    // Each change saves by itself, and turning something off keeps its past.
+    Future<Map<String, dynamic>> settings() async =>
+        (await db.doc('families/$familyId').get()).data()!['settings'];
+    expect(isOn('Pumping'), isTrue);
+    await tap(settingRow('Pumping'));
+    expect(isOn('Pumping'), isFalse);
+    expect((await settings())['pumping'], 'archived');
+    expect(settingRow('Next Pump Times'), findsNothing);
+    await typeSetting('Formula Brands', 'Brand B');
+    expect((await settings())['brands'], ['Brand B']);
+    expect((await settings())['pastBrands'], ['Brand A']);
+
+    // A change from another phone shows here without reopening the page.
+    await db.doc('families/$familyId').set({
+      'settings': {'solids': 'archived'},
+    }, SetOptions(merge: true));
+    await tester.pumpAndSettle();
+    expect(isOn('Solids'), isFalse);
+    await tap(settingRow('Solids'));
+    expect((await settings())['solids'], 'on');
+
+    // Leaving the page in the middle of typing keeps what was typed.
+    final name = find.descendant(
+      of: settingRow('Name'),
+      matching: find.byType(TextField),
+    );
+    await tap(name);
+    await tester.enterText(name, 'Iris');
+    await tap(find.byType(BackButton));
+    await waitFor(find.text("Iris' Tracker"));
+    await tapText('Data');
+    await waitFor(stat('Number of sessions', '1'));
+    await tap(find.byIcon(Icons.settings));
     await tapText('Sign out');
 
     await waitFor(find.text('Use email instead'));
     await createAccount(second);
     await type('Invite Code', code.data!.toLowerCase());
     await tapText('Join');
-    await waitFor(find.text("Robin's Tracker"));
+    await waitFor(find.text("Iris' Tracker"));
     expect(find.text('LAST PUMP'), findsNothing);
     await add('Diaper');
     await tap(button('Add Entry').last);
@@ -332,7 +403,7 @@ void main() {
     await type('Email', first);
     await type('Password', 'local-test');
     await tap(button('Sign in'));
-    await waitFor(find.text("Robin's Tracker"));
+    await waitFor(find.text("Iris' Tracker"));
     expect((await entries.get()).docs.length, 6);
     await tap(find.byIcon(Icons.settings));
     await tapText('Delete account');

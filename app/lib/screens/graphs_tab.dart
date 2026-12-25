@@ -109,58 +109,67 @@ class _GraphsTabState extends State<GraphsTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PickerField(
-                label: 'Start Date',
-                value: FamilyClock.fieldDay(_from),
-                onTap: () async {
-                  final day = await pickDay(
-                    context,
-                    initial: _from,
-                    last: today,
-                  );
-                  if (day == null) return;
-                  setState(() {
-                    _from = day;
-                    if (_to < day) _to = day;
-                  });
-                },
-              ),
-              PickerField(
-                label: 'End Date',
-                value: FamilyClock.fieldDay(_to),
-                onTap: () async {
-                  final day = await pickDay(
-                    context,
-                    initial: _to,
-                    first: _from,
-                    last: today,
-                  );
-                  if (day != null) setState(() => _to = day);
-                },
-              ),
-              const Padding(
-                padding: EdgeInsets.only(top: 18, bottom: 6),
-                child: MicroLabel('Select Data to Plot'),
-              ),
-              for (final series in offered)
-                CheckRow(
-                  series.label(settings),
-                  value: _picked.contains(series),
-                  onChanged: (on) => setState(
-                    () => on ? _picked.add(series) : _picked.remove(series),
-                  ),
+              Section(
+                title: 'Graph',
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PickerField(
+                      label: 'Start Date',
+                      value: FamilyClock.fieldDay(_from),
+                      onTap: () async {
+                        final day = await pickDay(
+                          context,
+                          initial: _from,
+                          last: today,
+                        );
+                        if (day == null) return;
+                        setState(() {
+                          _from = day;
+                          if (_to < day) _to = day;
+                        });
+                      },
+                    ),
+                    PickerField(
+                      label: 'End Date',
+                      value: FamilyClock.fieldDay(_to),
+                      onTap: () async {
+                        final day = await pickDay(
+                          context,
+                          initial: _to,
+                          first: _from,
+                          last: today,
+                        );
+                        if (day != null) setState(() => _to = day);
+                      },
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 18, bottom: 6),
+                      child: MicroLabel('Select Data to Plot'),
+                    ),
+                    for (final series in offered)
+                      CheckRow(
+                        series.label(settings),
+                        value: _picked.contains(series),
+                        onChanged: (on) => setState(
+                          () =>
+                              on ? _picked.add(series) : _picked.remove(series),
+                        ),
+                      ),
+                    const SizedBox(height: 18),
+                    AppButton(
+                      'Update Graph',
+                      tone: ButtonTone.primary,
+                      onPressed: () => _updateGraph(offered),
+                    ),
+                    if (_nothingPicked)
+                      const StatusBox.error(
+                        'Please select at least one data series to plot',
+                      ),
+                  ],
                 ),
-              const SizedBox(height: 18),
-              AppButton(
-                'Update Graph',
-                tone: ButtonTone.primary,
-                onPressed: () => _updateGraph(offered),
               ),
-              if (_nothingPicked)
-                const StatusBox.error(
-                  'Please select at least one data series to plot',
-                ),
-              const SizedBox(height: 24),
               if (graph != null) _GraphCard(ready: widget.ready, graph: graph),
               AppButton(
                 _showsJson ? 'Hide JSON Data' : 'Show JSON Data',
@@ -191,7 +200,7 @@ class _GraphCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       padding: const EdgeInsets.fromLTRB(8, 20, 15, 10),
-      decoration: context.colors.box,
+      decoration: context.colors.cardBox,
       child: Column(
         children: [
           const MicroLabel('Baby Tracker Data'),
@@ -504,7 +513,7 @@ class _JsonViewState extends State<_JsonView> {
         const SizedBox(height: 10),
         Container(
           height: 400,
-          decoration: context.colors.box,
+          decoration: context.colors.cardBox,
           child: LiveQuery<List<Entry>>(
             query: family.id ?? '',
             watch: () => context.read<AppState>().store.watchAll(family),

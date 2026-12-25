@@ -1,6 +1,7 @@
 /// on: can be added and shows everywhere.
-/// archived: can no longer be added, but past entries still show.
-/// off: hidden everywhere.
+/// archived: turned off after it was in use, so past entries still show.
+/// off: never used, so hidden everywhere.
+/// People only see on and off. The app picks which kind of off applies.
 enum FeatureState {
   on,
   archived,

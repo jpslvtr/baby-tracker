@@ -12,18 +12,18 @@ const _weekdays = [
   'Saturday',
 ];
 const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
+  'January',
+  'February',
+  'March',
+  'April',
   'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 /// Such as "EST - New York".
@@ -70,7 +70,7 @@ class FamilyClock {
   String dateTime(DateTime instant) =>
       '${numericDay(dayOf(instant))} ${time(instant)}';
 
-  /// Such as "Dec 24, 2026 at 9:05 AM", for form fields.
+  /// Such as "December 24, 2026 at 9:05 AM", for form fields.
   String fieldTime(DateTime instant) =>
       '${fieldDay(dayOf(instant))} at ${time(instant)}';
 

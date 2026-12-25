@@ -1,55 +1,55 @@
 import '../models/entry.dart';
 import '../models/family_settings.dart';
 
-/// When something last happened. For sleep, that is when the last one ended,
-/// or began if it is still going.
-typedef Latest = ({DateTime? since, bool isOngoing});
-
-/// What the Add screen and the Home Screen widgets time. The names match
-/// Tracked in Swift.
+/// Everything a widget can show. The names match Tracked in Swift.
 enum Tracked {
-  sleep('Sleep', 1),
-  pee('Diaper', 30),
-  poo('Diaper', 30),
-  bottle('Feed', 1),
-  solids('Solids', 1),
-  pump('Pump', 1);
+  sleep(_sleeps),
+  sleepToday(_sleeps),
+  diaper(_diapers),
+  pee(_diapers),
+  poo(_diapers),
+  bottle(_feeds),
+  breastMilk(_feeds),
+  formula(_feeds),
+  solids((type: 'Solids', count: 1)),
+  pump((type: 'Pump', count: 1)),
+  vitaminD(null);
 
-  const Tracked(this.storedType, this.count);
+  const Tracked(this.source);
 
-  final String storedType;
+  /// The newest entries to look through, or null when it has no entries. The
+  /// counts leave room to find each kind of diaper and bottle, and to add up
+  /// a day of sleep.
+  final ({String type, int count})? source;
 
-  /// How many of the newest entries to look through.
-  final int count;
+  static const _sleeps = (type: 'Sleep', count: 20);
+  static const _diapers = (type: 'Diaper', count: 30);
+  static const _feeds = (type: 'Feed', count: 30);
 
-  static List<Tracked> shownFor(FamilySettings settings) => [
-    if (settings.sleep.isAddable) sleep,
+  static List<Tracked> offeredFor(FamilySettings settings) => [
+    if (settings.sleep.isAddable) ...[sleep, sleepToday],
+    diaper,
     pee,
     poo,
     if (settings.anyBottleAddable) bottle,
+    if (settings.breastMilk.isAddable && settings.formula.isAddable) ...[
+      breastMilk,
+      formula,
+    ],
     if (settings.solids.isAddable) solids,
     if (settings.pumping.isAddable) pump,
+    if (settings.vitaminD.isAddable) vitaminD,
   ];
 
-  /// [entries] are of [storedType], newest first.
-  Latest latestIn(List<Entry> entries) {
-    final entry = switch (this) {
-      pee =>
-        entries
-            .whereType<DiaperEntry>()
-            .where((e) => e.kind.hasPee)
-            .firstOrNull,
-      poo =>
-        entries
-            .whereType<DiaperEntry>()
-            .where((e) => e.kind.hasPoo)
-            .firstOrNull,
-      _ => entries.firstOrNull,
-    };
-    final end = entry is SleepEntry ? entry.end : null;
-    return (
-      since: end ?? entry?.start,
-      isOngoing: entry is SleepEntry && end == null,
-    );
-  }
+  bool matches(Entry entry) => switch (this) {
+    pee => entry is DiaperEntry && entry.kind.hasPee,
+    poo => entry is DiaperEntry && entry.kind.hasPoo,
+    breastMilk => entry is BottleEntry && entry.kind == MilkKind.breastMilk,
+    formula => entry is BottleEntry && entry.kind == MilkKind.formula,
+    _ => true,
+  };
+
+  /// When it last started. [entries] come from [source], newest first.
+  DateTime? latestIn(List<Entry> entries) =>
+      entries.where(matches).firstOrNull?.start;
 }

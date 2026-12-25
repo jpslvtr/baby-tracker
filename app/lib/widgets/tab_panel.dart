@@ -10,7 +10,7 @@ class TabPanel extends StatelessWidget {
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
     slivers: [
       SliverPadding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         sliver: SliverMainAxisGroup(slivers: slivers),
       ),
     ],

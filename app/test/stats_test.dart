@@ -28,32 +28,49 @@ void main() {
       diaper(2, DiaperKind.mixed),
       diaper(3, DiaperKind.poo),
     ];
-    expect(Tracked.pee.latestIn(diapers).since, ago(1));
-    expect(Tracked.poo.latestIn(diapers).since, ago(2));
-    expect(Tracked.poo.latestIn([diapers.first]).since, isNull);
-    expect(Tracked.bottle.latestIn([]), (since: null, isOngoing: false));
+    expect(Tracked.diaper.latestIn(diapers), ago(1));
+    expect(Tracked.pee.latestIn(diapers), ago(1));
+    expect(Tracked.poo.latestIn(diapers), ago(2));
+    expect(Tracked.poo.latestIn([diapers.first]), isNull);
 
-    expect(Tracked.sleep.latestIn([SleepEntry(start: ago(5), end: ago(4))]), (
-      since: ago(4),
-      isOngoing: false,
-    ));
-    expect(Tracked.sleep.latestIn([SleepEntry(start: ago(5))]), (
-      since: ago(5),
-      isOngoing: true,
-    ));
+    BottleEntry bottle(int hours, MilkKind kind) => BottleEntry(
+      start: ago(hours),
+      kind: kind,
+      volume: const Volume(4, VolumeUnit.oz),
+    );
+    final bottles = [
+      bottle(1, MilkKind.formula),
+      bottle(3, MilkKind.breastMilk),
+    ];
+    expect(Tracked.bottle.latestIn(bottles), ago(1));
+    expect(Tracked.formula.latestIn(bottles), ago(1));
+    expect(Tracked.breastMilk.latestIn(bottles), ago(3));
+  });
 
-    final settings = FamilySettings(
+  test('widgets offer only what is turned on', () {
+    FamilySettings tracking({
+      FeatureState breastMilk = FeatureState.on,
+      FeatureState vitaminD = FeatureState.archived,
+    }) => FamilySettings(
       babyName: '',
       birthDate: CalendarDay(2026, 1, 1),
       timeZone: 'America/New_York',
+      breastMilk: breastMilk,
       pumping: FeatureState.archived,
+      vitaminD: vitaminD,
     );
-    expect(Tracked.shownFor(settings), [
+    expect(Tracked.offeredFor(tracking(breastMilk: FeatureState.archived)), [
       Tracked.sleep,
+      Tracked.sleepToday,
+      Tracked.diaper,
       Tracked.pee,
       Tracked.poo,
       Tracked.bottle,
     ]);
+    expect(
+      Tracked.offeredFor(tracking(vitaminD: FeatureState.on)),
+      containsAll([Tracked.breastMilk, Tracked.formula, Tracked.vitaminD]),
+    );
   });
 
   test('the tracker is named after the baby', () {

@@ -89,64 +89,81 @@ class _AddTabState extends State<AddTab> {
                 _Timers(ready: widget.ready, sleeps: sleeps, ongoing: ongoing),
                 if (settings.vitaminD.isAddable)
                   _VitaminD(ready: widget.ready, store: store),
-                LabeledField(
-                  'Entry Type',
-                  child: Select<EntryKind?>(
-                    value: kind,
-                    options: {
-                      null: 'Select type...',
-                      for (final option in kinds) option: option.label,
-                    },
-                    onChanged: (picked) => setState(() {
-                      _kind = picked;
-                      _status = null;
-                    }),
-                  ),
-                ),
-                if (kind == null)
-                  AppButton(
-                    'Add Entry',
-                    tone: ButtonTone.primary,
-                    onPressed: () => _showStatus(
-                      const StatusBox.error('Select an entry type first'),
-                    ),
-                  )
-                else if (kind == EntryKind.sleep && ongoing != null) ...[
-                  AppButton(
-                    'End Sleep Now',
-                    tone: ButtonTone.primary,
-                    onPressed: () => saveInBackground(
-                      context,
-                      store.save(
-                        family,
-                        SleepEntry(
-                          id: ongoing.id,
-                          start: ongoing.start,
-                          notes: ongoing.notes,
-                          end: DateTime.now(),
+                Section(
+                  title: 'New Entry',
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      LabeledField(
+                        'Entry Type',
+                        child: Select<EntryKind?>(
+                          value: kind,
+                          options: {
+                            null: 'Select type...',
+                            for (final option in kinds) option: option.label,
+                          },
+                          onChanged: (picked) => setState(() {
+                            _kind = picked;
+                            _status = null;
+                          }),
                         ),
                       ),
-                    ),
+                      if (kind == null ||
+                          kind == EntryKind.sleep && ongoing != null)
+                        const SizedBox(height: 12),
+                      if (kind == null)
+                        AppButton(
+                          'Add Entry',
+                          tone: ButtonTone.primary,
+                          onPressed: () => _showStatus(
+                            const StatusBox.error('Select an entry type first'),
+                          ),
+                        )
+                      else if (kind == EntryKind.sleep && ongoing != null) ...[
+                        AppButton(
+                          'End Sleep Now',
+                          tone: ButtonTone.primary,
+                          onPressed: () => saveInBackground(
+                            context,
+                            store.save(
+                              family,
+                              SleepEntry(
+                                id: ongoing.id,
+                                start: ongoing.start,
+                                notes: ongoing.notes,
+                                end: DateTime.now(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        StatusBox.error(
+                          'Sleep entry ongoing since '
+                          '${clock.dateTime(ongoing.start)}. '
+                          'End that entry before adding a new one.',
+                        ),
+                      ] else
+                        EntryForm(
+                          key: ValueKey(kind),
+                          ready: widget.ready,
+                          kind: kind,
+                          onSubmit: (entry) {
+                            saveInBackground(
+                              context,
+                              store.save(family, entry),
+                            );
+                            _kind = null;
+                            _showStatus(
+                              const StatusBox.success(
+                                'Entry added successfully!',
+                              ),
+                            );
+                          },
+                        ),
+                      ?_status,
+                    ],
                   ),
-                  StatusBox.error(
-                    'Sleep entry ongoing since '
-                    '${clock.dateTime(ongoing.start)}. '
-                    'End that entry before adding a new one.',
-                  ),
-                ] else
-                  EntryForm(
-                    key: ValueKey(kind),
-                    ready: widget.ready,
-                    kind: kind,
-                    onSubmit: (entry) {
-                      saveInBackground(context, store.save(family, entry));
-                      _kind = null;
-                      _showStatus(
-                        const StatusBox.success('Entry added successfully!'),
-                      );
-                    },
-                  ),
-                ?_status,
+                ),
               ],
             ),
           ),
@@ -209,12 +226,12 @@ class _Timers extends StatelessWidget {
     ];
     // The border color shows through the gaps as lines between the tiles.
     return Container(
+      margin: const EdgeInsets.only(bottom: 20),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: context.colors.border,
-        borderRadius: corners,
+        borderRadius: cardCorners,
       ),
-      foregroundDecoration: context.colors.box,
       child: Column(
         spacing: 1,
         children: [
@@ -244,9 +261,9 @@ class _Timers extends StatelessWidget {
     double? intervalHours,
   }) => _LatestTile(
     ready: ready,
-    tracked: tracked,
+    source: tracked.source!,
     tile: (entries) {
-      final last = entries == null ? null : tracked.latestIn(entries).since;
+      final last = entries == null ? null : tracked.latestIn(entries);
       return _TimerTile(
         label: label,
         value: (now) =>
@@ -269,21 +286,21 @@ class _Timers extends StatelessWidget {
 class _LatestTile extends StatelessWidget {
   const _LatestTile({
     required this.ready,
-    required this.tracked,
+    required this.source,
     required this.tile,
   });
 
   final Ready ready;
-  final Tracked tracked;
+  final ({String type, int count}) source;
   final Widget Function(List<Entry>? entries) tile;
 
   @override
   Widget build(BuildContext context) => LiveQuery<List<Entry>>(
-    query: (ready.family.id, tracked),
+    query: (ready.family.id, source),
     watch: () => context.read<AppState>().store.watchLatest(
       ready.family,
-      tracked.storedType,
-      tracked.count,
+      source.type,
+      source.count,
     ),
     builder: (_, entries) => tile(entries),
   );
@@ -298,8 +315,8 @@ class _TimerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    color: context.colors.background,
-    padding: const EdgeInsets.all(12),
+    color: context.colors.card,
+    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
     child: EverySecond(
       builder: (_, now) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -344,10 +361,8 @@ class _VitaminD extends StatelessWidget {
       watch: () => store.watchVitaminD(ready.family, today, today),
       builder: (context, given) {
         final isGiven = given?.contains(today) ?? false;
-        return Container(
-          margin: const EdgeInsets.only(top: 12),
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
-          decoration: context.colors.box,
+        return Section(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
           child: CheckRow(
             isGiven ? 'Vitamin D drop given' : 'Record Vitamin D drop',
             value: isGiven,

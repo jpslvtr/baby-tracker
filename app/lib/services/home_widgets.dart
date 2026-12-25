@@ -1,16 +1,22 @@
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 import '../app_state.dart';
+import '../models/entry.dart';
+import '../models/family_settings.dart';
 import 'tracked.dart';
 
-/// Keeps the Home Screen widgets showing what the app shows.
+/// Keeps the Home Screen and Lock Screen widgets showing what the app shows.
 class HomeWidgets {
   HomeWidgets(this._state, {required this.usesEmulator}) {
     _state.addListener(_follow);
     _follow();
+    // The times are current until this moment, so a widget added right after
+    // leaving the app can show them without checking for newer ones.
+    AppLifecycleListener(onHide: () => _show?.call());
   }
 
   static const _channel = MethodChannel('babytracker/widgets');
@@ -19,6 +25,9 @@ class HomeWidgets {
   final bool usesEmulator;
   final _subscriptions = <StreamSubscription<void>>[];
   Stage? _stage;
+
+  /// Sends the latest times. Null until they have all arrived.
+  VoidCallback? _show;
 
   void _follow() {
     final stage = _state.stage;
@@ -38,6 +47,7 @@ class HomeWidgets {
   }
 
   void _stop() {
+    _show = null;
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
@@ -45,34 +55,73 @@ class HomeWidgets {
   }
 
   void _watch(Ready ready) {
-    final tracked = Tracked.shownFor(ready.settings);
-    final times = <Tracked, Latest>{};
-    final familyId = ready.family.id;
-    for (final item in tracked) {
-      _subscriptions.add(
-        _state.store
-            .watchLatest(ready.family, item.storedType, item.count)
-            .listen(
-              (entries) {
-                times[item] = item.latestIn(entries);
-                if (times.length < tracked.length) return;
-                _send('show', {
-                  'familyPath': familyId == null ? '' : 'families/$familyId',
-                  'timeZone': _state.displayZone ?? ready.settings.timeZone,
-                  'usesEmulator': usesEmulator,
-                  'items': [
-                    for (final item in tracked)
-                      {
-                        'name': item.name,
-                        'since': times[item]!.since?.millisecondsSinceEpoch,
-                        'isOngoing': times[item]!.isOngoing,
-                      },
-                  ],
-                });
+    final Ready(:family, :settings, :clock) = ready;
+    final offered = Tracked.offeredFor(settings);
+    final sources = {for (final item in offered) ?item.source};
+    final latest = <String, List<Entry>>{};
+    final tracksVitaminD = offered.contains(Tracked.vitaminD);
+    Set<CalendarDay>? vitaminDDays = tracksVitaminD ? null : const {};
+
+    void show() => _send(
+      'show',
+      jsonEncode({
+        'familyPath': family.id == null ? '' : 'families/${family.id}',
+        'timeZone': _state.displayZone ?? settings.timeZone,
+        'dayStartHour': settings.dayStartHour,
+        'usesEmulator': usesEmulator,
+        'savedAt': DateTime.now().millisecondsSinceEpoch,
+        'offered': [for (final item in offered) item.name],
+        'times': {
+          for (final item in offered)
+            item.name: ?item
+                .latestIn(latest[item.source?.type] ?? const [])
+                ?.millisecondsSinceEpoch,
+        },
+        'sleeps': [
+          for (final entry in latest['Sleep'] ?? const <Entry>[])
+            if (entry is SleepEntry)
+              {
+                'start': entry.start.millisecondsSinceEpoch,
+                'end': entry.end?.millisecondsSinceEpoch,
               },
-              onError: (Object error) =>
-                  debugPrint('Widgets stopped updating: $error'),
-            ),
+        ],
+        'vitaminDDays': [for (final day in vitaminDDays!) '$day'],
+      }),
+    );
+
+    void showWhenComplete() {
+      if (latest.length < sources.length || vitaminDDays == null) return;
+      _show = show;
+      show();
+    }
+
+    void listen<T>(Stream<T> stream, void Function(T) onData) =>
+        _subscriptions.add(
+          stream.listen(
+            (data) {
+              onData(data);
+              showWhenComplete();
+            },
+            onError: (Object error) =>
+                debugPrint('Widgets stopped updating: $error'),
+          ),
+        );
+
+    for (final source in sources) {
+      listen(
+        _state.store.watchLatest(family, source.type, source.count),
+        (entries) => latest[source.type] = entries,
+      );
+    }
+    if (tracksVitaminD) {
+      // Reaches past today, in case the app stays open overnight.
+      listen(
+        _state.store.watchVitaminD(
+          family,
+          clock.today,
+          clock.today.addDays(30),
+        ),
+        (days) => vitaminDDays = days,
       );
     }
   }

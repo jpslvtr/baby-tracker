@@ -80,50 +80,44 @@ class _FamilySetupPageState extends State<FamilySetupPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (family == null) ...[
-                Text(
-                  'Join your family',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'If someone sent you an invite code, enter it here.',
-                ),
-                LabeledField(
-                  'Invite Code',
-                  child: TextField(
-                    controller: _code,
-                    autocorrect: false,
-                    textCapitalization: TextCapitalization.characters,
+              if (family == null)
+                Section(
+                  title: 'Join your family',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'If someone sent you an invite code, enter it here.',
+                      ),
+                      LabeledField(
+                        'Invite Code',
+                        child: TextField(
+                          controller: _code,
+                          autocorrect: false,
+                          textCapitalization: TextCapitalization.characters,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      AppButton(
+                        _joining ? 'Joining...' : 'Join',
+                        onPressed: _joining ? null : _join,
+                      ),
+                    ],
                   ),
                 ),
-                AppButton(
-                  _joining ? 'Joining...' : 'Join',
-                  onPressed: _joining ? null : _join,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                child: Text(
+                  family == null
+                      ? 'Or start fresh:'
+                      : 'Your past entries are here. '
+                            'The app needs these settings once.',
                 ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
-                  child: Divider(),
-                ),
-              ],
-              Text(
-                family == null ? 'Or start fresh' : 'About your baby',
-                style: Theme.of(context).textTheme.titleLarge,
               ),
-              if (family != null)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Your past entries are here. '
-                    'The app needs these settings once.',
-                  ),
-                ),
-              const SizedBox(height: 12),
-              SettingsForm(
+              SettingsForm.setup(
                 key: _form,
-                initial: null,
-                saveLabel: 'Start tracking',
-                onSave: (settings) async {
+                hasHistory: family != null,
+                onStart: (settings) async {
                   if (family == null) {
                     state.open(
                       widget.user,
