@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-const monospaceFont = 'Menlo';
-
 /// An entry type keeps its color in the list and on the graphs.
 abstract final class EntryColors {
   static const breastMilk = Color(0xFF4CAF50);
@@ -104,7 +102,7 @@ final darkTheme = _theme(Palette.dark, const ColorScheme.dark());
 
 ThemeData _theme(Palette colors, ColorScheme base) {
   final titleStyle = TextStyle(
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.3,
     color: colors.foreground,
@@ -120,7 +118,7 @@ ThemeData _theme(Palette colors, ColorScheme base) {
     textTheme: TextTheme(
       titleLarge: titleStyle,
       titleMedium: const TextStyle(letterSpacing: 0, height: 1.2),
-      bodyLarge: const TextStyle(letterSpacing: 0, height: 1.2),
+      bodyLarge: const TextStyle(fontSize: 15, letterSpacing: 0, height: 1.2),
       bodyMedium: const TextStyle(letterSpacing: 0, height: 1.4),
       labelLarge: const TextStyle(letterSpacing: 0, height: 1.2),
     ),
@@ -140,14 +138,14 @@ ThemeData _theme(Palette colors, ColorScheme base) {
       titleTextStyle: titleStyle,
     ),
     navigationBarTheme: NavigationBarThemeData(
-      height: 60,
+      height: 56,
       elevation: 0,
       backgroundColor: colors.background,
       indicatorColor: Colors.transparent,
       overlayColor: const WidgetStatePropertyAll(Colors.transparent),
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
-          size: 24,
+          size: 22,
           color: states.contains(WidgetState.selected)
               ? colors.foreground
               : colors.faintText,
@@ -178,7 +176,7 @@ ThemeData _theme(Palette colors, ColorScheme base) {
     popupMenuTheme: PopupMenuThemeData(color: colors.field, shape: rounded),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: colors.foreground,
-      contentTextStyle: TextStyle(fontSize: 14, color: colors.background),
+      contentTextStyle: TextStyle(fontSize: 13, color: colors.background),
     ),
     dividerTheme: DividerThemeData(color: colors.border, thickness: 1),
     inputDecorationTheme: InputDecorationTheme(
@@ -186,7 +184,7 @@ ThemeData _theme(Palette colors, ColorScheme base) {
       filled: true,
       fillColor: colors.field,
       hintStyle: TextStyle(color: colors.faintText),
-      contentPadding: const EdgeInsets.all(13),
+      contentPadding: const EdgeInsets.all(12),
       border: inputOutline(Colors.transparent),
       enabledBorder: inputOutline(Colors.transparent),
       focusedBorder: inputOutline(colors.faintText),

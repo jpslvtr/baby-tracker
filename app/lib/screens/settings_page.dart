@@ -3,54 +3,65 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
+import '../models/family_settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/controls.dart';
 import '../widgets/settings_form.dart';
 import 'account_actions.dart';
 import 'add_tab.dart';
+import 'export_page.dart';
+import 'licenses_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
-  Future<void> _invite(BuildContext context, Ready ready) async {
-    String? code;
-    final worked = await attempt(
-      context,
-      () async => code = await context.read<AppState>().store.createInvite(
-        ready.user,
-        ready.family,
-      ),
-      failure: 'Could not create a code. Check your connection.',
+  Future<void> _invite(BuildContext context, Ready ready) {
+    final creating = context.read<AppState>().store.createInvite(
+      ready.user,
+      ready.family,
     );
-    if (!worked || !context.mounted) return;
-    await showDialog<void>(
+    return showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Invite code'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SelectableText(
-              code!,
-              style: const TextStyle(fontSize: 28, letterSpacing: 4),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Anyone with this code can see and change your family\'s '
-              'entries. It works for 7 days.',
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: code!));
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: const Text('Copy and close'),
-          ),
-        ],
+      builder: (context) => FutureBuilder(
+        future: creating,
+        builder: (context, snapshot) {
+          final code = snapshot.data;
+          return AlertDialog(
+            title: const Text('Invite code'),
+            content: code == null
+                ? Text(
+                    snapshot.hasError
+                        ? 'Could not create a code. Check your connection.'
+                        : 'Creating a code...',
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SelectableText(
+                        code,
+                        style: const TextStyle(fontSize: 28, letterSpacing: 4),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Anyone with this code can see and change your '
+                        'family\'s entries. It works for 7 days.',
+                      ),
+                    ],
+                  ),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  if (code != null) {
+                    await Clipboard.setData(ClipboardData(text: code));
+                  }
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: Text(code == null ? 'Close' : 'Copy and close'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -117,6 +128,23 @@ class SettingsPage extends StatelessWidget {
                     onChanged: state.setThemeMode,
                   ),
                 ),
+                Section.rows(
+                  title: 'Weeks',
+                  note:
+                      'On this phone, each week runs ${state.weekStart.label} '
+                      'to ${state.weekStart.previous.label}.',
+                  rows: [
+                    SettingRow.choice<Weekday>(
+                      context,
+                      'Start On',
+                      value: state.weekStart,
+                      options: {
+                        for (final day in Weekday.values) day: day.label,
+                      },
+                      onChanged: state.setWeekStart,
+                    ),
+                  ],
+                ),
                 SettingsForm.edit(
                   saved: stage.settings,
                   onChanged: (settings) => saveInBackground(
@@ -134,6 +162,15 @@ class SettingsPage extends StatelessWidget {
                         'Invite a family member',
                         onTap: () => _invite(context, stage),
                       ),
+                    SettingRow(
+                      'Export entries',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => ExportPage(ready: stage),
+                        ),
+                      ),
+                    ),
                     SettingRow('Sign out', onTap: state.auth.signOut),
                     if (stage.family.canInvite)
                       SettingRow(
@@ -161,9 +198,11 @@ class SettingsPage extends StatelessWidget {
                     ),
                     SettingRow(
                       'Licenses',
-                      onTap: () => showLicensePage(
-                        context: context,
-                        applicationName: 'Burp Log',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const LicensesPage(),
+                        ),
                       ),
                     ),
                   ],

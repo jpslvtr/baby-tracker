@@ -311,7 +311,7 @@ class _EntryFormState extends State<EntryForm> {
                   child: Text(
                     'Type: $_brand',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11,
                       fontStyle: FontStyle.italic,
                       color: context.colors.mutedText,
                     ),

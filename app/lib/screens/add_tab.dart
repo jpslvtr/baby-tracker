@@ -65,14 +65,9 @@ class _AddTabState extends State<AddTab> {
     final kinds = EntryKind.addable(settings);
     final kind = kinds.contains(_kind) ? _kind : null;
 
-    // Long enough to include a sleep that began before today.
     Widget withSleeps(Widget Function(List<Entry>? sleeps) build) =>
         settings.sleep.isAddable
-        ? LiveQuery<List<Entry>>(
-            query: (family.id, 'Sleep'),
-            watch: () => store.watchLatest(family, 'Sleep', 20),
-            builder: (_, sleeps) => build(sleeps),
-          )
+        ? _Latest(ready: widget.ready, tracked: Tracked.sleep, builder: build)
         : build(const []);
 
     return withSleeps((sleeps) {
@@ -226,7 +221,7 @@ class _Timers extends StatelessWidget {
     ];
     // The border color shows through the gaps as lines between the tiles.
     return Container(
-      margin: const EdgeInsets.only(bottom: 20),
+      margin: const EdgeInsets.only(bottom: 18),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: context.colors.border,
@@ -259,10 +254,10 @@ class _Timers extends StatelessWidget {
     String label,
     String what, {
     double? intervalHours,
-  }) => _LatestTile(
+  }) => _Latest(
     ready: ready,
-    source: tracked.source!,
-    tile: (entries) {
+    tracked: tracked,
+    builder: (entries) {
       final last = entries == null ? null : tracked.latestIn(entries);
       return _TimerTile(
         label: label,
@@ -283,27 +278,39 @@ class _Timers extends StatelessWidget {
   );
 }
 
-class _LatestTile extends StatelessWidget {
-  const _LatestTile({
+/// Builds with the entries for [tracked], newest first, or null while they
+/// load. Looks past the recent days only when they have none.
+class _Latest extends StatelessWidget {
+  const _Latest({
     required this.ready,
-    required this.source,
-    required this.tile,
+    required this.tracked,
+    required this.builder,
   });
 
   final Ready ready;
-  final ({String type, int count}) source;
-  final Widget Function(List<Entry>? entries) tile;
+  final Tracked tracked;
+  final Widget Function(List<Entry>? entries) builder;
 
   @override
-  Widget build(BuildContext context) => LiveQuery<List<Entry>>(
-    query: (ready.family.id, source),
-    watch: () => context.read<AppState>().store.watchLatest(
-      ready.family,
-      source.type,
-      source.count,
-    ),
-    builder: (_, entries) => tile(entries),
-  );
+  Widget build(BuildContext context) {
+    final Ready(:family, :clock) = ready;
+    final store = context.read<AppState>().store;
+    final (:type, :count) = tracked.source!;
+    return LiveQuery<List<Entry>>(
+      query: (family.id, clock.recentDays),
+      watch: () => store.watchRecent(family, clock),
+      builder: (_, recent) {
+        final found = recent?.where(tracked.matches).toList();
+        if (found == null || found.isNotEmpty) return builder(found);
+        return LiveQuery<List<Entry>>(
+          query: (family.id, type, count),
+          watch: () => store.watchLatest(family, type, count),
+          builder: (_, older) =>
+              builder(older?.where(tracked.matches).toList()),
+        );
+      },
+    );
+  }
 }
 
 class _TimerTile extends StatelessWidget {
@@ -326,7 +333,7 @@ class _TimerTile extends StatelessWidget {
           Text(
             value(now),
             style: const TextStyle(
-              fontSize: 20,
+              fontSize: 18,
               fontWeight: FontWeight.w600,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
@@ -335,7 +342,7 @@ class _TimerTile extends StatelessWidget {
             Text(
               detail!(now),
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 11,
                 height: 1.5,
                 color: context.colors.mutedText,
                 fontFeatures: [FontFeature.tabularFigures()],

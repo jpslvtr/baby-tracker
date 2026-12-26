@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/entry.dart';
 import '../models/family_settings.dart';
+import 'family_clock.dart';
 
 /// A message that is safe to show as is.
 class UserFacingError implements Exception {
@@ -199,13 +200,37 @@ class FamilyStore {
     for (final doc in snapshot.docs) ?Entry.tryParse(doc.id, doc.data()),
   ];
 
+  static Query<Map<String, dynamic>> _between(
+    Family family,
+    DateTime from,
+    DateTime to,
+  ) => family.entries
+      .where('startTime', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
+      .where('startTime', isLessThan: Timestamp.fromDate(to))
+      .orderBy('startTime', descending: true);
+
   Stream<List<Entry>> watchBetween(Family family, DateTime from, DateTime to) =>
-      family.entries
-          .where('startTime', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
-          .where('startTime', isLessThan: Timestamp.fromDate(to))
-          .orderBy('startTime', descending: true)
-          .snapshots()
-          .map(_parse);
+      _between(family, from, to).snapshots().map(_parse);
+
+  /// Fails while offline, because the phone may not have every entry.
+  Future<List<Entry>> allBetween(
+    Family family,
+    DateTime from,
+    DateTime to,
+  ) async => _parse(
+    await _between(
+      family,
+      from,
+      to,
+    ).get(const GetOptions(source: Source.server)),
+  );
+
+  /// What was logged lately, which is much quicker to find than the latest
+  /// entries of one type.
+  Stream<List<Entry>> watchRecent(Family family, FamilyClock clock) {
+    final (:from, :to) = clock.recentDays;
+    return watchBetween(family, from, to);
+  }
 
   /// Newest first. [type] is the stored type name.
   Stream<List<Entry>> watchLatest(
@@ -221,11 +246,6 @@ class FamilyStore {
       )
       .orderBy('startTime', descending: true)
       .limit(count)
-      .snapshots()
-      .map(_parse);
-
-  Stream<List<Entry>> watchAll(Family family) => family.entries
-      .orderBy('startTime', descending: true)
       .snapshots()
       .map(_parse);
 

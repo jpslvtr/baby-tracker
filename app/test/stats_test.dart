@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:burp_log/models/entry.dart';
 import 'package:burp_log/models/family_settings.dart';
+import 'package:burp_log/services/export.dart';
 import 'package:burp_log/services/family_clock.dart';
 import 'package:burp_log/services/stats.dart';
 import 'package:burp_log/services/tracked.dart';
@@ -97,9 +100,44 @@ void main() {
     expect('${CalendarDay.tryParse('2028-02-29')}', '2028-02-29');
   });
 
-  test('weeks start on Sunday', () {
-    expect('${CalendarDay(2026, 12, 24).weekStart}', '2026-12-20');
-    expect('${CalendarDay(2026, 12, 20).weekStart}', '2026-12-20');
+  test('weeks start on the chosen day', () {
+    // A Thursday.
+    final day = CalendarDay(2026, 12, 24);
+    expect('${day.weekStart(Weekday.sunday)}', '2026-12-20');
+    expect('${day.weekStart(Weekday.monday)}', '2026-12-21');
+    expect('${day.weekStart(Weekday.thursday)}', '2026-12-24');
+    expect('${day.weekStart(Weekday.friday)}', '2026-12-18');
+    expect(Weekday.sunday.previous, Weekday.saturday);
+  });
+
+  test('an export lists each entry with its own fields', () {
+    final json = jsonDecode(
+      entriesToJson([
+        BottleEntry(
+          start: DateTime.utc(2026, 6, 1, 9),
+          kind: MilkKind.formula,
+          volume: const Volume(4, VolumeUnit.oz),
+          notes: 'half "asleep"',
+        ),
+        SleepEntry(start: DateTime.utc(2026, 6, 1, 8)),
+      ]),
+    );
+    expect(json, [
+      {
+        'type': 'Feed',
+        'subType': 'Formula',
+        'startTime': '2026-06-01T09:00:00.000Z',
+        'amount': 4,
+        'unit': 'oz',
+        'notes': 'half "asleep"',
+      },
+      {
+        'type': 'Sleep',
+        'startTime': '2026-06-01T08:00:00.000Z',
+        'endTime': null,
+        'notes': '',
+      },
+    ]);
   });
 
   test('a late evening belongs to the local day, not the UTC one', () {

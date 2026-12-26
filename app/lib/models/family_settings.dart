@@ -24,6 +24,21 @@ enum VolumeUnit {
   static VolumeUnit parse(Object? value) => value == 'ml' ? ml : oz;
 }
 
+enum Weekday {
+  sunday('Sunday'),
+  monday('Monday'),
+  tuesday('Tuesday'),
+  wednesday('Wednesday'),
+  thursday('Thursday'),
+  friday('Friday'),
+  saturday('Saturday');
+
+  const Weekday(this.label);
+  final String label;
+
+  Weekday get previous => values[(index - 1) % values.length];
+}
+
 /// A calendar day with no time or zone attached.
 class CalendarDay implements Comparable<CalendarDay> {
   CalendarDay(int year, int month, int day)
@@ -35,13 +50,14 @@ class CalendarDay implements Comparable<CalendarDay> {
   int get month => _utc.month;
   int get day => _utc.day;
 
-  /// 0 for Sunday through 6 for Saturday.
-  int get weekdayFromSunday => _utc.weekday % 7;
+  Weekday get weekday => Weekday.values[_utc.weekday % 7];
 
   CalendarDay addDays(int days) =>
       CalendarDay(_utc.year, _utc.month, _utc.day + days);
 
-  CalendarDay get weekStart => addDays(-weekdayFromSunday);
+  /// The first day of this day's week, when weeks begin on [first].
+  CalendarDay weekStart(Weekday first) =>
+      addDays(-((weekday.index - first.index) % 7));
 
   int daysUntil(CalendarDay other) => other._utc.difference(_utc).inDays;
 

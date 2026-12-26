@@ -43,7 +43,7 @@ class _LoginPageState extends State<LoginPage> {
                   const Text(
                     'Burp\nLog',
                     style: TextStyle(
-                      fontSize: 44,
+                      fontSize: 40,
                       fontWeight: FontWeight.bold,
                       letterSpacing: -1.5,
                       height: 1.2,
@@ -52,14 +52,14 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 12),
                   Text(
                     "Track your baby's day.",
-                    style: TextStyle(fontSize: 15, color: colors.mutedText),
+                    style: TextStyle(fontSize: 14, color: colors.mutedText),
                   ),
                   const Spacer(),
                   AppButton(
                     'Continue with Google',
                     leading: Image.asset('assets/google_logo.png', height: 18),
                     tone: ButtonTone.outlined,
-                    fontSize: 19,
+                    fontSize: 18,
                     onPressed: () => _run((auth) => auth.signInWithGoogle()),
                   ),
                   const SizedBox(height: 12),
@@ -70,7 +70,7 @@ class _LoginPageState extends State<LoginPage> {
                       painter: AppleLogoPainter(color: colors.card),
                     ),
                     tone: ButtonTone.primary,
-                    fontSize: 19,
+                    fontSize: 18,
                     onPressed: () => _run((auth) => auth.signInWithApple()),
                   ),
                 ],

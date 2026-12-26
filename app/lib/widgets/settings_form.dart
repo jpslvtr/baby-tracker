@@ -308,10 +308,16 @@ class SettingsFormState extends State<SettingsForm> {
     void toggle(bool on) => _change(() => assign(on ? FeatureState.on : _off));
     return SettingRow(
       label,
-      trailing: Switch.adaptive(
-        value: state.isAddable,
-        activeTrackColor: const Color(0xFF34C759),
-        onChanged: toggle,
+      trailing: SizedBox(
+        height: 33,
+        child: FittedBox(
+          child: Switch.adaptive(
+            value: state.isAddable,
+            activeTrackColor: const Color(0xFF34C759),
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onChanged: toggle,
+          ),
+        ),
       ),
       onTap: () => toggle(!state.isAddable),
     );

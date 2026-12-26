@@ -118,7 +118,7 @@ class _Header extends StatelessWidget {
           ready.settings.title,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
-            fontSize: 20,
+            fontSize: 18,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.3,
           ),
@@ -127,7 +127,7 @@ class _Header extends StatelessWidget {
       _ZoneMenu(familyZone: ready.settings.timeZone),
       const SizedBox(width: 8),
       SizedBox.square(
-        dimension: 40,
+        dimension: 38,
         child: AppButton.icon(
           'Settings',
           icon: Icons.settings,
@@ -172,14 +172,14 @@ class _ZoneMenu extends StatelessWidget {
         ),
       ],
       child: Container(
-        height: 40,
+        height: 38,
         constraints: const BoxConstraints(minWidth: 66),
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: context.colors.fieldBox,
         child: Text(
           zoneAbbreviation(shown),
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
       ),
     );

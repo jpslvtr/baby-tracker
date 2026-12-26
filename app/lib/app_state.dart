@@ -52,6 +52,7 @@ class AppState extends ChangeNotifier {
   static const _zoneKey = 'displayTimeZone';
   static const _otherZoneKey = 'otherTimeZone';
   static const _themeModeKey = 'themeMode';
+  static const _weekStartKey = 'weekStart';
   static const _familyKey = 'family';
 
   final AuthService auth;
@@ -81,6 +82,15 @@ class AppState extends ChangeNotifier {
   // screen does not wait for the futures.
   void setThemeMode(ThemeMode mode) {
     unawaited(_prefs.setString(_themeModeKey, mode.name));
+    notifyListeners();
+  }
+
+  Weekday get weekStart =>
+      Weekday.values.asNameMap()[_prefs.getString(_weekStartKey)] ??
+      Weekday.sunday;
+
+  void setWeekStart(Weekday day) {
+    unawaited(_prefs.setString(_weekStartKey, day.name));
     notifyListeners();
   }
 

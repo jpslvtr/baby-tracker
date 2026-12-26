@@ -207,6 +207,52 @@ Future<CalendarDay?> pickDay(
       : CalendarDay(picked.year, picked.month, picked.day);
 }
 
+/// The first and last day of a range, which always stay in order.
+class DateRangeFields extends StatelessWidget {
+  const DateRangeFields({
+    super.key,
+    required this.from,
+    required this.to,
+    required this.last,
+    required this.onChanged,
+  });
+
+  final CalendarDay from;
+  final CalendarDay to;
+
+  /// The latest day that can be picked.
+  final CalendarDay last;
+  final void Function(CalendarDay from, CalendarDay to) onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      PickerField(
+        label: 'Start Date',
+        value: FamilyClock.fieldDay(from),
+        onTap: () async {
+          final day = await pickDay(context, initial: from, last: last);
+          if (day != null) onChanged(day, to < day ? day : to);
+        },
+      ),
+      PickerField(
+        label: 'End Date',
+        value: FamilyClock.fieldDay(to),
+        onTap: () async {
+          final day = await pickDay(
+            context,
+            initial: to,
+            first: from,
+            last: last,
+          );
+          if (day != null) onChanged(from, day);
+        },
+      ),
+    ],
+  );
+}
+
 /// Rebuilds every second, for running timers.
 class EverySecond extends StatelessWidget {
   EverySecond({super.key, required this.builder});

@@ -52,8 +52,8 @@ class AppButton extends StatefulWidget {
     required this.onPressed,
     this.tone = ButtonTone.plain,
     this.leading,
-    this.fontSize = 16,
-    this.padding = const EdgeInsets.symmetric(vertical: 13, horizontal: 14),
+    this.fontSize = 15,
+    this.padding = const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
   }) : icon = null;
 
   /// [label] is read aloud but not shown.
@@ -64,7 +64,7 @@ class AppButton extends StatefulWidget {
     required this.onPressed,
   }) : tone = ButtonTone.plain,
        leading = null,
-       fontSize = 16,
+       fontSize = 15,
        padding = const EdgeInsets.all(8);
 
   final String label;
@@ -179,7 +179,7 @@ class StatRow extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 12,
             height: 1.55,
             color: context.colors.mutedText,
           ),
@@ -189,7 +189,7 @@ class StatRow extends StatelessWidget {
             value,
             textAlign: TextAlign.right,
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 12,
               height: 1.55,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
@@ -242,7 +242,7 @@ class Select<T> extends StatelessWidget {
       onTap: () => pickOption(context, value, options, onChanged),
       borderRadius: corners,
       child: Container(
-        height: 46,
+        height: 44,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: context.colors.fieldBox,
         child: Row(
@@ -251,7 +251,7 @@ class Select<T> extends StatelessWidget {
               child: Text(
                 options[value] ?? '',
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16),
+                style: const TextStyle(fontSize: 15),
               ),
             ),
             const _PickerIcon(),
@@ -282,7 +282,7 @@ Future<void> pickOption<T>(
   Map<T, String> options,
   void Function(T value) onPicked,
 ) async {
-  const rowHeight = 50.0;
+  const rowHeight = 46.0;
   final keys = options.keys.toList();
   final fullHeight = keys.length * rowHeight;
   final height = min(fullHeight, MediaQuery.sizeOf(context).height * 0.4);
@@ -322,7 +322,7 @@ Future<void> pickOption<T>(
                           options[keys[index]]!,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 17,
+                            fontSize: 16,
                             fontWeight: isCurrent ? FontWeight.w600 : null,
                           ),
                         ),
@@ -365,10 +365,10 @@ class Segmented<T extends Object> extends StatelessWidget {
     children: {
       for (final MapEntry(:key, value: label) in options.entries)
         key: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
           child: Text(
             label,
-            style: TextStyle(fontSize: 15, color: context.colors.foreground),
+            style: TextStyle(fontSize: 14, color: context.colors.foreground),
           ),
         ),
     },
@@ -406,7 +406,7 @@ class Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 20),
+    padding: const EdgeInsets.only(bottom: 18),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -416,7 +416,7 @@ class Section extends StatelessWidget {
             child: Text(
               title!,
               style: TextStyle(
-                fontSize: 16,
+                fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: context.colors.mutedText,
               ),
@@ -433,7 +433,7 @@ class Section extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(
               note!,
-              style: TextStyle(fontSize: 13, color: context.colors.faintText),
+              style: TextStyle(fontSize: 12, color: context.colors.faintText),
             ),
           ),
       ],
@@ -485,13 +485,13 @@ class SettingRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 50),
+          constraints: const BoxConstraints(minHeight: 46),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Row(
             spacing: 12,
             children: [
               if (trailing case final trailing?) ...[
-                Text(label, style: TextStyle(fontSize: 16, color: color)),
+                Text(label, style: TextStyle(fontSize: 15, color: color)),
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerRight,
@@ -502,7 +502,7 @@ class SettingRow extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
-                    style: TextStyle(fontSize: 16, color: color),
+                    style: TextStyle(fontSize: 15, color: color),
                   ),
                 ),
             ],
@@ -527,7 +527,7 @@ class _PickedValue extends StatelessWidget {
         child: Text(
           value,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 16, color: context.colors.mutedText),
+          style: TextStyle(fontSize: 15, color: context.colors.mutedText),
         ),
       ),
       const _PickerIcon(),
@@ -559,12 +559,12 @@ class PickerField extends StatelessWidget {
         onTap: onTap,
         borderRadius: corners,
         child: Container(
-          height: 46,
+          height: 44,
           decoration: context.colors.fieldBox,
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Text(value ?? '', style: const TextStyle(fontSize: 16)),
+              Text(value ?? '', style: const TextStyle(fontSize: 15)),
               if (value != null && onClear != null)
                 Align(
                   alignment: Alignment.centerRight,
@@ -608,7 +608,7 @@ class CheckRow extends StatelessWidget {
         child: Row(
           children: [
             SizedBox.square(
-              dimension: 18,
+              dimension: 17,
               child: Checkbox(
                 value: value,
                 onChanged: onChanged == null ? null : (on) => onChanged!(on!),
@@ -625,7 +625,7 @@ class CheckRow extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: TextStyle(fontSize: 14, color: context.colors.mutedText),
+                style: TextStyle(fontSize: 13, color: context.colors.mutedText),
               ),
             ),
           ],
@@ -653,7 +653,7 @@ class StatusBox extends StatelessWidget {
         margin: const EdgeInsets.only(top: 10),
         padding: const EdgeInsets.all(10),
         decoration: context.colors.outline(color),
-        child: Text(message, style: TextStyle(fontSize: 14, color: color)),
+        child: Text(message, style: TextStyle(fontSize: 13, color: color)),
       ),
     );
   }

@@ -1,11 +1,7 @@
-import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../models/entry.dart';
@@ -15,6 +11,7 @@ import '../services/stats.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/controls.dart';
+import '../widgets/live_entries.dart';
 import '../widgets/tab_panel.dart';
 
 enum _Series {
@@ -85,7 +82,6 @@ class _GraphsTabState extends State<GraphsTab> {
   final _picked = <_Series>{};
   _Graph? _graph;
   bool _nothingPicked = false;
-  bool _showsJson = false;
 
   void _updateGraph(List<_Series> offered) => setState(() {
     final series = offered.where(_picked.contains).toList();
@@ -110,39 +106,18 @@ class _GraphsTabState extends State<GraphsTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Section(
-                title: 'Graph',
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    PickerField(
-                      label: 'Start Date',
-                      value: FamilyClock.fieldDay(_from),
-                      onTap: () async {
-                        final day = await pickDay(
-                          context,
-                          initial: _from,
-                          last: today,
-                        );
-                        if (day == null) return;
-                        setState(() {
-                          _from = day;
-                          if (_to < day) _to = day;
-                        });
-                      },
-                    ),
-                    PickerField(
-                      label: 'End Date',
-                      value: FamilyClock.fieldDay(_to),
-                      onTap: () async {
-                        final day = await pickDay(
-                          context,
-                          initial: _to,
-                          first: _from,
-                          last: today,
-                        );
-                        if (day != null) setState(() => _to = day);
-                      },
+                    DateRangeFields(
+                      from: _from,
+                      to: _to,
+                      last: today,
+                      onChanged: (from, to) => setState(() {
+                        _from = from;
+                        _to = to;
+                      }),
                     ),
                     const Padding(
                       padding: EdgeInsets.only(top: 18, bottom: 6),
@@ -171,12 +146,6 @@ class _GraphsTabState extends State<GraphsTab> {
                 ),
               ),
               if (graph != null) _GraphCard(ready: widget.ready, graph: graph),
-              AppButton(
-                _showsJson ? 'Hide JSON Data' : 'Show JSON Data',
-                fontSize: 15,
-                onPressed: () => setState(() => _showsJson = !_showsJson),
-              ),
-              if (_showsJson) _JsonView(ready: widget.ready),
             ],
           ),
         ),
@@ -193,12 +162,9 @@ class _GraphCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Ready(:family, :settings, :clock) = ready;
-    final store = context.read<AppState>().store;
-    final from = clock.instantAt(graph.from.addDays(-1));
-    final to = clock.instantAt(graph.to.addDays(2));
+    final Ready(:settings, :clock) = ready;
     return Container(
-      margin: const EdgeInsets.only(bottom: 20),
+      margin: const EdgeInsets.only(bottom: 18),
       padding: const EdgeInsets.fromLTRB(8, 20, 15, 10),
       decoration: context.colors.cardBox,
       child: Column(
@@ -223,7 +189,7 @@ class _GraphCard extends StatelessWidget {
                     Text(
                       series.label(settings),
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 11,
                         color: context.colors.mutedText,
                       ),
                     ),
@@ -234,12 +200,14 @@ class _GraphCard extends StatelessWidget {
           const SizedBox(height: 10),
           SizedBox(
             height: 260,
-            child: LiveQuery<List<Entry>>(
-              query: (family.id, from, to),
-              watch: () => store.watchBetween(family, from, to),
-              builder: (context, entries) => entries == null
-                  ? const Center(child: Text('Loading...'))
-                  : _chart(context, entries),
+            child: LiveEntries(
+              ready: ready,
+              // One day either side, for the nights that touch the range.
+              from: clock.instantAt(graph.from.addDays(-1)),
+              to: clock.instantAt(graph.to.addDays(2)),
+              builder: (entries, {required isComplete}) => isComplete
+                  ? _chart(context, entries)
+                  : const Center(child: Text('Loading...')),
             ),
           ),
         ],
@@ -371,7 +339,7 @@ class _GraphCard extends StatelessWidget {
                   '${position == 0 ? '${FamilyClock.monthAndDay(days[spot.x.round()])}\n' : ''}'
                   '${graph.series[spot.barIndex].label(settings)}: '
                   '${graph.series[spot.barIndex].describe(spot.y)}',
-                  TextStyle(color: context.colors.background, fontSize: 12),
+                  TextStyle(color: context.colors.background, fontSize: 11),
                 ),
             ],
           ),
@@ -391,178 +359,5 @@ class _GraphCard extends StatelessWidget {
       5,
       10,
     ].map((multiple) => multiple * power).firstWhere((step) => step >= atLeast);
-  }
-}
-
-enum _JsonTab {
-  feeds('Feeds'),
-  diapers('Diapers'),
-  pumps('Pumps'),
-  sleep('Sleep');
-
-  const _JsonTab(this.label);
-  final String label;
-
-  bool isOffered(FamilySettings settings) => switch (this) {
-    feeds => settings.anyBottleVisible || settings.solids.isVisible,
-    diapers => true,
-    pumps => settings.pumping.isVisible,
-    sleep => settings.sleep.isVisible,
-  };
-
-  bool matches(Entry entry) => switch (this) {
-    feeds => entry is BottleEntry || entry is SolidsEntry,
-    diapers => entry is DiaperEntry,
-    pumps => entry is PumpEntry,
-    sleep => entry is SleepEntry,
-  };
-}
-
-class _JsonView extends StatefulWidget {
-  const _JsonView({required this.ready});
-
-  final Ready ready;
-
-  @override
-  State<_JsonView> createState() => _JsonViewState();
-}
-
-class _JsonViewState extends State<_JsonView> {
-  late _JsonTab _tab = _JsonTab.values.firstWhere(
-    (tab) => tab.isOffered(widget.ready.settings),
-  );
-  bool _copied = false;
-  Timer? _copiedTimer;
-
-  @override
-  void dispose() {
-    _copiedTimer?.cancel();
-    super.dispose();
-  }
-
-  static String _toJson(Entry entry) {
-    String time(DateTime instant) => instant.toUtc().toIso8601String();
-    num plain(double amount) =>
-        amount == amount.roundToDouble() ? amount.round() : amount;
-    final stored = entry.toMap();
-    final volume = switch (entry) {
-      BottleEntry(:final volume) || PumpEntry(:final volume) => volume,
-      _ => null,
-    };
-    final json = {
-      'type': stored['type'],
-      if (entry is BottleEntry) 'subType': stored['subType'],
-      'startTime': time(entry.start),
-      if (entry is SleepEntry)
-        'endTime': entry.end == null ? null : time(entry.end!),
-      if (entry is DiaperEntry) 'diaperType': stored['diaperType'],
-      if (volume != null) ...{
-        'amount': plain(volume.amount),
-        'unit': volume.unit.name,
-      },
-      'notes': entry.notes,
-    };
-    return const JsonEncoder.withIndent('  ')
-        .convert(json)
-        .split('\n')
-        .map((line) => '  $line')
-        .join('\n');
-  }
-
-  Future<void> _copy(List<Entry> entries) async {
-    final text = entries.isEmpty
-        ? '[]'
-        : '[\n${entries.map(_toJson).join(',\n')}\n]';
-    final worked = await attempt(
-      context,
-      () => Clipboard.setData(ClipboardData(text: text)),
-      failure: 'Failed to copy to clipboard',
-    );
-    if (!worked || !mounted) return;
-    setState(() => _copied = true);
-    _copiedTimer?.cancel();
-    _copiedTimer = Timer(
-      const Duration(seconds: 2),
-      () => setState(() => _copied = false),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final Ready(:family, :settings) = widget.ready;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 12),
-        Row(
-          spacing: 6,
-          children: [
-            for (final tab in _JsonTab.values)
-              if (tab.isOffered(settings))
-                Expanded(
-                  child: AppButton(
-                    tab.label,
-                    tone: tab == _tab ? ButtonTone.selected : ButtonTone.plain,
-                    fontSize: 15,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    onPressed: () => setState(() => _tab = tab),
-                  ),
-                ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Container(
-          height: 400,
-          decoration: context.colors.cardBox,
-          child: LiveQuery<List<Entry>>(
-            query: family.id ?? '',
-            watch: () => context.read<AppState>().store.watchAll(family),
-            builder: (_, all) {
-              if (all == null) return const Center(child: Text('Loading...'));
-              final entries = all.where(_tab.matches).toList();
-              return Stack(
-                children: [
-                  // Built a few at a time, because there can be thousands.
-                  ListView.builder(
-                    key: ValueKey(_tab),
-                    primary: false,
-                    padding: const EdgeInsets.all(15),
-                    itemCount: entries.length + 2,
-                    itemBuilder: (_, index) => Text(
-                      index == 0
-                          ? '['
-                          : index > entries.length
-                          ? ']'
-                          : '${_toJson(entries[index - 1])}'
-                                '${index < entries.length ? ',' : ''}',
-                      style: const TextStyle(
-                        fontFamily: monospaceFont,
-                        fontSize: 11,
-                        height: 1.3,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 10,
-                    right: 20,
-                    child: IntrinsicWidth(
-                      child: AppButton(
-                        _copied ? 'Copied' : 'Copy',
-                        fontSize: 13,
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 8,
-                          horizontal: 12,
-                        ),
-                        onPressed: () => _copy(entries),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
-    );
   }
 }

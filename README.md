@@ -168,6 +168,8 @@ It also has widgets, on iOS 17 and later, that show the time since anything you 
 
 Widgets update when the app does, and check for other people's entries about every 30 minutes.
 
+The app's Data tab has two views. Week scrolls through every day since birth, and Entries has the filters, totals and list. Settings has the day each week starts on, which applies to that phone only, and Export entries, which saves or sends a JSON file. The export leaves out Vitamin D.
+
 In the app, each feature is on or off. Turning one off hides it from the Add tab and keeps past entries, like `archived` on the website.
 
 To build your own copy you need a Mac with Xcode, [Flutter](https://docs.flutter.dev/get-started) and an Apple Developer account:

@@ -42,14 +42,19 @@ enum Tracked {
   ];
 
   bool matches(Entry entry) => switch (this) {
+    sleep || sleepToday => entry is SleepEntry,
+    diaper => entry is DiaperEntry,
     pee => entry is DiaperEntry && entry.kind.hasPee,
     poo => entry is DiaperEntry && entry.kind.hasPoo,
     breastMilk => entry is BottleEntry && entry.kind == MilkKind.breastMilk,
     formula => entry is BottleEntry && entry.kind == MilkKind.formula,
-    _ => true,
+    bottle => entry is BottleEntry,
+    solids => entry is SolidsEntry,
+    pump => entry is PumpEntry,
+    vitaminD => false,
   };
 
-  /// When it last started. [entries] come from [source], newest first.
+  /// When it last started. [entries] are newest first.
   DateTime? latestIn(List<Entry> entries) =>
       entries.where(matches).firstOrNull?.start;
 }

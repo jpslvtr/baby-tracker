@@ -2,15 +2,6 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../models/family_settings.dart';
 
-const _weekdays = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];
 const _months = [
   'January',
   'February',
@@ -56,6 +47,11 @@ class FamilyClock {
 
   CalendarDay get today => dayOf(DateTime.now());
 
+  /// Today and the three days before, with one more on either side for the
+  /// nights that touch them.
+  ({DateTime from, DateTime to}) get recentDays =>
+      (from: instantAt(today.addDays(-4)), to: instantAt(today.addDays(2)));
+
   DateTime instantAt(CalendarDay day, {int hour = 0, int minute = 0}) =>
       tz.TZDateTime(_zone, day.year, day.month, day.day, hour, minute).toUtc();
 
@@ -84,10 +80,9 @@ class FamilyClock {
       '${'${day.month}'.padLeft(2, '0')}/${'${day.day}'.padLeft(2, '0')}';
 
   static String longDay(CalendarDay day) =>
-      '${_weekdays[day.weekdayFromSunday]}, ${numericDay(day)}';
+      '${day.weekday.label}, ${numericDay(day)}';
 
-  static String weekday(CalendarDay day) =>
-      _weekdays[day.weekdayFromSunday].substring(0, 3);
+  static String weekday(CalendarDay day) => day.weekday.label.substring(0, 3);
 }
 
 String hourLabel(int hour) =>

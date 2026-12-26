@@ -16,7 +16,7 @@ class HomeWidgets {
     _follow();
     // The times are current until this moment, so a widget added right after
     // leaving the app can show them without checking for newer ones.
-    AppLifecycleListener(onHide: () => _show?.call());
+    AppLifecycleListener(onHide: () => _show?.call(), onResume: _followDay);
   }
 
   static const _channel = MethodChannel('burplog/widgets');
@@ -25,6 +25,7 @@ class HomeWidgets {
   final bool usesEmulator;
   final _subscriptions = <StreamSubscription<void>>[];
   Stage? _stage;
+  CalendarDay? _day;
 
   /// Sends the latest times. Null until they have all arrived.
   VoidCallback? _show;
@@ -46,6 +47,14 @@ class HomeWidgets {
     }
   }
 
+  /// The recent days move on while the app is away.
+  void _followDay() {
+    final stage = _stage;
+    if (stage is! Ready || stage.clock.today == _day) return;
+    _stop();
+    _watch(stage);
+  }
+
   void _stop() {
     _show = null;
     for (final subscription in _subscriptions) {
@@ -56,9 +65,17 @@ class HomeWidgets {
 
   void _watch(Ready ready) {
     final Ready(:family, :settings, :clock) = ready;
+    _day = clock.today;
     final offered = Tracked.offeredFor(settings);
-    final sources = {for (final item in offered) ?item.source};
-    final latest = <String, List<Entry>>{};
+    final timed = offered.where((item) => item.source != null);
+    List<Entry>? recent;
+    // Looked up only for what the recent days do not have.
+    final older = <String, List<Entry>?>{};
+    List<Entry> entriesFor(Tracked item) {
+      final found = [...?recent].where(item.matches).toList();
+      return found.isEmpty ? [...?older[item.source?.type]] : found;
+    }
+
     final tracksVitaminD = offered.contains(Tracked.vitaminD);
     Set<CalendarDay>? vitaminDDays = tracksVitaminD ? null : const {};
 
@@ -73,12 +90,10 @@ class HomeWidgets {
         'offered': [for (final item in offered) item.name],
         'times': {
           for (final item in offered)
-            item.name: ?item
-                .latestIn(latest[item.source?.type] ?? const [])
-                ?.millisecondsSinceEpoch,
+            item.name: ?item.latestIn(entriesFor(item))?.millisecondsSinceEpoch,
         },
         'sleeps': [
-          for (final entry in latest['Sleep'] ?? const <Entry>[])
+          for (final entry in entriesFor(Tracked.sleep))
             if (entry is SleepEntry)
               {
                 'start': entry.start.millisecondsSinceEpoch,
@@ -90,7 +105,9 @@ class HomeWidgets {
     );
 
     void showWhenComplete() {
-      if (latest.length < sources.length || vitaminDDays == null) return;
+      if (recent == null || older.containsValue(null) || vitaminDDays == null) {
+        return;
+      }
       _show = show;
       show();
     }
@@ -107,12 +124,18 @@ class HomeWidgets {
           ),
         );
 
-    for (final source in sources) {
-      listen(
-        _state.store.watchLatest(family, source.type, source.count),
-        (entries) => latest[source.type] = entries,
-      );
-    }
+    listen(_state.store.watchRecent(family, clock), (entries) {
+      recent = entries;
+      for (final item in timed) {
+        final (:type, :count) = item.source!;
+        if (older.containsKey(type) || entries.any(item.matches)) continue;
+        older[type] = null;
+        listen(
+          _state.store.watchLatest(family, type, count),
+          (entries) => older[type] = entries,
+        );
+      }
+    });
     if (tracksVitaminD) {
       // Reaches past today, in case the app stays open overnight.
       listen(

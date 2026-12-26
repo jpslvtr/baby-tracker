@@ -266,6 +266,8 @@ void main() {
     await tapText('Data');
     await waitFor(find.text('Yes'));
     await waitFor(stat('Total Milk Volume', '7.5 oz / 222 ml'));
+    await tapText('Entries');
+    await waitFor(stat('Total Milk Volume', '7.5 oz / 222 ml'));
     await choose('Filter by Type', 'Bottle - Formula');
     await scrollTo(find.textContaining('half asleep'));
     await tapText('Edit');
@@ -291,7 +293,7 @@ void main() {
     await tapText('3 Days Ago');
     await waitFor(find.text('No entries found.'));
 
-    // Graphs and the raw data.
+    // Graphs.
     await tapText('Graphs');
     await tapText('Update Graph');
     await waitFor(find.textContaining('at least one data series'));
@@ -300,13 +302,6 @@ void main() {
     }
     await tapText('Update Graph');
     await waitFor(find.text('BURP LOG DATA'));
-    await tapText('Show JSON Data');
-    await waitFor(find.textContaining('"subType": "Breast Milk"'));
-    await tapText('Diapers');
-    await waitFor(find.textContaining('"diaperType": "Mixed"'));
-    await tapText('Copy');
-    await waitFor(find.text('Copied'));
-    await tapText('Hide JSON Data');
 
     await tap(find.byIcon(Icons.settings));
     Brightness brightness() =>
@@ -315,6 +310,32 @@ void main() {
     expect(brightness(), Brightness.dark);
     await tapText('Light');
     expect(brightness(), Brightness.light);
+
+    // Weeks can begin on any day. The phone may remember one from before.
+    for (final (first, last) in [
+      ('Monday', 'Sunday'),
+      ('Sunday', 'Saturday'),
+    ]) {
+      await tap(settingRow('Start On'));
+      await pick(first);
+      await waitFor(find.textContaining('each week runs $first to $last'));
+    }
+
+    // The share sheet itself belongs to iOS, so only the way to it is tested.
+    await tapText('Export entries');
+    for (final label in [
+      'Bottle - Breast Milk',
+      'Bottle - Formula',
+      'Diaper - All',
+      'Pump',
+      'Sleep',
+      'Solids',
+    ]) {
+      await tap(find.widgetWithText(CheckRow, label));
+    }
+    await tapText('Export JSON');
+    await waitFor(find.text('Please select at least one type'));
+    await tap(find.byType(BackButton));
 
     // Invite a second parent.
     await tapText('Invite a family member');
@@ -352,6 +373,7 @@ void main() {
     await tap(find.byType(BackButton));
     await waitFor(find.text("Iris' Day"));
     await tapText('Data');
+    await tapText('Week');
     await waitFor(stat('Number of sessions', '1'));
     await tap(find.byIcon(Icons.settings));
     await tapText('Sign out');
