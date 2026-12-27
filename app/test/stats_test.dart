@@ -6,10 +6,13 @@ import 'package:burp_log/models/family_settings.dart';
 import 'package:burp_log/services/export.dart';
 import 'package:burp_log/services/family_clock.dart';
 import 'package:burp_log/services/stats.dart';
+import 'package:burp_log/services/zone_names.dart';
+import 'package:burp_log/services/zone_search.dart';
 import 'package:burp_log/services/tracked.dart';
 import 'package:burp_log/widgets/entry_form.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:timezone/data/latest_10y.dart' as zones;
+import 'package:timezone/data/latest_all.dart' as zones;
+import 'package:timezone/timezone.dart' as tz;
 
 void main() {
   zones.initializeTimeZones();
@@ -262,5 +265,46 @@ void main() {
   test('settings survive a round trip', () {
     final saved = FamilySettings.tryParse(settings.toMap())!;
     expect(saved.toMap(), settings.toMap());
+  });
+
+  test('time zones are found by abbreviation, offset and name', () {
+    List<String> names(String typed) => [...knownZones(typed).map(zoneName)];
+    expect(names('EST').first, 'Eastern Time');
+    expect(names('edt').first, 'Eastern Time');
+    expect(names('PT'), ['Pacific Time']);
+    expect(names('IST'), containsAll(['India Standard Time', 'Israel Time']));
+    expect(names('GMT+5:30'), ['India Standard Time']);
+    expect(names('utc -10'), contains('Hawaii Time'));
+    expect(names('east'), containsAll(['Eastern Time', 'East Africa Time']));
+    expect(names('10001'), isEmpty);
+    for (final typed in ['EST', 'GMT+3', '+3', 'x']) {
+      expect(isPlaceSearch(typed), isFalse, reason: typed);
+    }
+    for (final typed in ['CT', '10001', 'Boston', 'India']) {
+      expect(isPlaceSearch(typed), isTrue, reason: typed);
+    }
+    expect(zoneOffset('Asia/Kolkata'), 'GMT+5:30');
+    expect(zoneOffset('Africa/Abidjan'), 'GMT');
+  });
+
+  test('every place under one time zone name keeps the same clock', () {
+    List<Duration> clock(String id) => [
+      for (final month in [1, 7])
+        tz.TZDateTime(tz.getLocation(id), 2027, month).timeZoneOffset,
+    ];
+    for (final MapEntry(key: name, value: ids) in zonesByName.entries) {
+      for (final id in ids) {
+        expect(clock(id), clock(ids.first), reason: '$name: $id');
+      }
+    }
+  });
+
+  test('every listed time zone exists', () {
+    for (final id in [
+      for (final ids in zonesByName.values) ...ids,
+      for (final ids in zonesByCountry.values) ...ids,
+    ]) {
+      expect(tz.timeZoneDatabase.locations, contains(id));
+    }
   });
 }

@@ -404,6 +404,20 @@ void main() {
     await tap(settingRow('Solids'));
     expect((await settings())['solids'], 'on');
 
+    // The header shows only the time zone in use, and a search for others.
+    await tap(find.byType(BackButton));
+    await tap(find.byTooltip('Time zone'));
+    expect(find.byType(OptionRow), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'EAT');
+    await tap(option('East Africa Time'));
+    await waitFor(button('EAT'));
+    await tap(find.byTooltip('Time zone'));
+    expect(find.byType(OptionRow), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'EST');
+    await tap(option('Eastern Time'));
+    await waitFor(find.byTooltip('Time zone'));
+    await tap(find.byIcon(Icons.settings));
+
     // Leaving the page in the middle of typing keeps what was typed.
     final name = find.descendant(
       of: settingRow('Name'),

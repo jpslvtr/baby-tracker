@@ -1,3 +1,4 @@
+import CoreLocation
 import FirebaseAuth
 import Flutter
 import UIKit
@@ -24,6 +25,36 @@ import WidgetKit
           shareFile(call, from: registrar.viewController, result)
         }
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Places") {
+      FlutterMethodChannel(name: "burplog/places", binaryMessenger: registrar.messenger())
+        .setMethodCallHandler(findPlace)
+    }
+  }
+}
+
+private let geocoder = CLGeocoder()
+
+/// Looks up the time zone of a typed place. This does not use the phone's
+/// location, so it needs no permission.
+private func findPlace(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+  guard call.method == "find" else { return result(FlutterMethodNotImplemented) }
+  guard let typed = call.arguments as? String else {
+    return result(FlutterError(code: "bad-arguments", message: nil, details: nil))
+  }
+  // It looks up one place at a time, and the latest is the one to answer.
+  geocoder.cancelGeocode()
+  geocoder.geocodeAddressString(typed) { places, error in
+    if let error = error as? CLError,
+      ![.geocodeFoundNoResult, .geocodeFoundPartialResult, .geocodeCanceled].contains(error.code)
+    {
+      return result(FlutterError(code: "lookup-failed", message: "\(error)", details: nil))
+    }
+    guard let place = places?.first, let zone = place.timeZone else { return result(nil) }
+    var found = ["zone": zone.identifier]
+    if place.administrativeArea == nil, place.locality == nil, place.postalCode == nil {
+      found["wholeCountry"] = place.isoCountryCode
+    }
+    result(found)
   }
 }
 

@@ -50,7 +50,6 @@ class AppState extends ChangeNotifier {
   }
 
   static const _zoneKey = 'displayTimeZone';
-  static const _otherZoneKey = 'otherTimeZone';
   static const _themeModeKey = 'themeMode';
   static const _weekStartKey = 'weekStart';
   static const _familyKey = 'family';
@@ -97,16 +96,11 @@ class AppState extends ChangeNotifier {
   /// The zone this phone shows times in, or null to use the family's.
   String? get displayZone => _prefs.getString(_zoneKey);
 
-  /// The last zone picked besides the family's, kept so that switching back to
-  /// it is quick.
-  String? get otherZone => _prefs.getString(_otherZoneKey) ?? displayZone;
-
   void setDisplayZone(String? zone) {
     if (zone == null) {
       unawaited(_prefs.remove(_zoneKey));
     } else {
       unawaited(_prefs.setString(_zoneKey, zone));
-      unawaited(_prefs.setString(_otherZoneKey, zone));
     }
     final current = _stage;
     if (current is Ready) {

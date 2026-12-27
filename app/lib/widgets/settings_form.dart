@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:timezone/timezone.dart' as tz;
 
 import '../models/family_settings.dart';
 import '../services/family_clock.dart';
+import '../services/zone_search.dart';
 import '../theme.dart';
 import 'brand_sheet.dart';
 import 'common.dart';
 import 'controls.dart';
+import 'zone_sheet.dart';
 
 /// Edits a family's settings. First setup saves them all at once with a
 /// button. After that, each change saves as it is made.
@@ -187,9 +188,9 @@ class SettingsFormState extends State<SettingsForm> {
           ),
           SettingRow.picker(
             'Time Zone',
-            value: _zone?.split('/').last.replaceAll('_', ' ') ?? 'Choose',
+            value: _zone == null ? 'Choose' : zoneName(_zone!),
             onTap: () async {
-              final zone = await pickZone(context);
+              final zone = await pickZone(context, selected: _zone);
               if (zone != null) _change(() => _zone = zone);
             },
           ),
@@ -394,63 +395,4 @@ class SettingsFormState extends State<SettingsForm> {
           ),
         ),
       );
-}
-
-Future<String?> pickZone(BuildContext context) => showModalBottomSheet<String>(
-  context: context,
-  isScrollControlled: true,
-  sheetAnimationStyle: quickSheet,
-  showDragHandle: true,
-  builder: (_) => const _ZoneList(),
-);
-
-class _ZoneList extends StatefulWidget {
-  const _ZoneList();
-
-  @override
-  State<_ZoneList> createState() => _ZoneListState();
-}
-
-class _ZoneListState extends State<_ZoneList> {
-  static final _all =
-      tz.timeZoneDatabase.locations.keys
-          .where((name) => name.contains('/'))
-          .toList()
-        ..sort();
-  String _search = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final search = _search.toLowerCase().replaceAll(' ', '_');
-    final matches = _all
-        .where((name) => name.toLowerCase().contains(search))
-        .toList();
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.4,
-        child: Column(
-          children: [
-            TextField(
-              decoration: const InputDecoration(hintText: 'Search by city'),
-              onChanged: (value) => setState(() => _search = value),
-            ),
-            Expanded(
-              child: ListView.builder(
-                itemCount: matches.length,
-                itemBuilder: (context, index) => ListTile(
-                  title: Text(matches[index].replaceAll('_', ' ')),
-                  onTap: () => Navigator.pop(context, matches[index]),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

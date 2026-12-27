@@ -5,7 +5,7 @@ import '../app_state.dart';
 import '../services/family_clock.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
-import '../widgets/settings_form.dart';
+import '../widgets/zone_sheet.dart';
 import 'add_tab.dart';
 import 'data_tab.dart';
 import 'graphs_tab.dart';
@@ -124,7 +124,7 @@ class _Header extends StatelessWidget {
           ),
         ),
       ),
-      _ZoneMenu(familyZone: ready.settings.timeZone),
+      _ZoneButton(familyZone: ready.settings.timeZone),
       const SizedBox(width: 8),
       SizedBox.square(
         dimension: 38,
@@ -142,8 +142,8 @@ class _Header extends StatelessWidget {
 }
 
 /// Changes the time zone this phone shows, without changing the family's.
-class _ZoneMenu extends StatelessWidget {
-  const _ZoneMenu({required this.familyZone});
+class _ZoneButton extends StatelessWidget {
+  const _ZoneButton({required this.familyZone});
 
   final String familyZone;
 
@@ -151,35 +151,21 @@ class _ZoneMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final shown = state.displayZone ?? familyZone;
-    return PopupMenuButton<VoidCallback>(
-      tooltip: 'Time zone',
-      onSelected: (action) => action(),
-      itemBuilder: (_) => [
-        for (final zone in {familyZone, ?state.otherZone})
-          CheckedPopupMenuItem(
-            checked: zone == shown,
-            value: () => state.setDisplayZone(zone == familyZone ? null : zone),
-            child: Text(zoneLabel(zone)),
-          ),
-        PopupMenuItem(
-          value: () async {
-            final zone = await pickZone(context);
+    return Tooltip(
+      message: 'Time zone',
+      child: SizedBox(
+        width: 66,
+        height: 38,
+        child: AppButton(
+          zoneAbbreviation(shown),
+          fontSize: 13,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          onPressed: () async {
+            final zone = await pickZone(context, selected: shown);
             if (zone != null) {
               state.setDisplayZone(zone == familyZone ? null : zone);
             }
           },
-          child: const Text('Other time zone...'),
-        ),
-      ],
-      child: Container(
-        height: 38,
-        constraints: const BoxConstraints(minWidth: 66),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: context.colors.fieldBox,
-        child: Text(
-          zoneAbbreviation(shown),
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
       ),
     );

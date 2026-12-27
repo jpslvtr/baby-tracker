@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:timezone/data/latest_10y.dart' as zones;
+import 'package:timezone/data/latest_all.dart' as zones;
 
 import 'app_state.dart';
 import 'screens/family_setup_page.dart';

@@ -17,10 +17,6 @@ const _months = [
   'December',
 ];
 
-/// Such as "EST - New York".
-String zoneLabel(String name) =>
-    '${zoneAbbreviation(name)} - ${name.split('/').last.replaceAll('_', ' ')}';
-
 String zoneAbbreviation(String name) =>
     FamilyClock._locationOrUtc(name).currentTimeZone.abbreviation;
 
