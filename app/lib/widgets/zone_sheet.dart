@@ -1,8 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../services/family_clock.dart';
+import '../services/places.dart';
 import '../services/zone_search.dart';
 import '../theme.dart';
 import 'controls.dart';
@@ -29,57 +28,33 @@ class _ZoneSheet extends StatefulWidget {
 }
 
 class _ZoneSheetState extends State<_ZoneSheet> {
-  late List<String> _shown = [?widget.selected];
-
-  /// Says why nothing is listed.
-  String? _note;
+  late List<String> _zones = [?widget.selected];
+  List<Place> _found = const [];
+  Places? _places;
   String _typed = '';
-  Timer? _pause;
 
   @override
-  void dispose() {
-    _pause?.cancel();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _load();
   }
 
-  void _search(String text) {
-    _pause?.cancel();
+  Future<void> _load() async {
+    _places = await Places.onThisPhone;
+    if (mounted) _search(_typed);
+  }
+
+  void _search(String text) => setState(() {
     _typed = text.trim();
-    if (_typed.isEmpty) {
-      return setState(() {
-        _shown = [?widget.selected];
-        _note = null;
-      });
-    }
-    final known = knownZones(_typed);
-    setState(() {
-      _shown = known;
-      _note = known.isEmpty ? 'Searching...' : null;
-    });
-    if (isPlaceSearch(_typed)) {
-      // Apple limits how often a phone can look up places.
-      _pause = Timer(
-        const Duration(milliseconds: 350),
-        () => _addPlace(_typed, known),
-      );
-    } else if (known.isEmpty) {
-      setState(() => _note = 'No time zones found.');
-    }
-  }
+    _zones = _typed.isEmpty ? [?widget.selected] : knownZones(_typed);
+    _found = _places?.find(_typed) ?? const [];
+  });
 
-  Future<void> _addPlace(String typed, List<String> known) async {
-    var ofPlace = const <String>[];
-    var note = 'No time zones found.';
-    try {
-      ofPlace = await zonesOfPlace(typed);
-    } on PlatformException {
-      note = 'Could not look up that place. Check your connection.';
-    }
-    if (!mounted || typed != _typed) return;
+  void _pickPlace(List<String> zones) {
+    if (zones.length == 1) return Navigator.pop(context, zones.single);
     setState(() {
-      // Below what is already listed, so nothing moves under a finger.
-      _shown = onePerName([...known, ...ofPlace]);
-      _note = _shown.isEmpty ? note : null;
+      _zones = zones;
+      _found = const [];
     });
   }
 
@@ -90,7 +65,7 @@ class _ZoneSheetState extends State<_ZoneSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.35,
+          height: MediaQuery.sizeOf(context).height * 0.42,
           child: Column(
             children: [
               Padding(
@@ -104,32 +79,112 @@ class _ZoneSheetState extends State<_ZoneSheet> {
                   onChanged: _search,
                 ),
               ),
-              if (_note case final note?)
+              if (_places != null && _zones.isEmpty && _found.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
-                    note,
-                    textAlign: TextAlign.center,
+                    'No time zones found.',
                     style: TextStyle(color: context.colors.mutedText),
                   ),
                 ),
               Expanded(
-                child: ListView.builder(
-                  itemExtent: optionHeight,
-                  itemCount: _shown.length,
-                  itemBuilder: (context, index) {
-                    final zone = _shown[index];
-                    return OptionRow(
-                      zoneName(zone),
-                      detail: zoneOffset(zone),
-                      isPicked:
-                          selected != null &&
-                          zoneName(zone) == zoneName(selected),
-                      onTap: () => Navigator.pop(context, zone),
-                    );
-                  },
+                child: ListView(
+                  children: [
+                    for (final zone in _zones)
+                      _ResultRow(
+                        zoneName(zone),
+                        detail: zoneDetail(zone),
+                        time: _timeIn(zone),
+                        isPicked:
+                            selected != null &&
+                            zoneName(zone) == zoneName(selected),
+                        onTap: () => Navigator.pop(context, zone),
+                      ),
+                    for (final place in _found) _placeRow(place),
+                  ],
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _placeRow(Place place) {
+    final zones = onePerName(place.zones);
+    return switch (zones) {
+      [final zone] => _ResultRow(
+        place.label,
+        detail: '${zoneName(zone)}, ${zoneDetail(zone)}',
+        time: _timeIn(zone),
+        onTap: () => _pickPlace(zones),
+      ),
+      _ => _ResultRow(
+        place.label,
+        detail: '${zones.length} time zones',
+        onTap: () => _pickPlace(zones),
+      ),
+    };
+  }
+
+  /// The time there now, with the weekday when it is not the same day here.
+  String _timeIn(String zone) {
+    final now = DateTime.now();
+    final there = FamilyClock(zone);
+    final day = there.dayOf(now);
+    final isSameDay = day == FamilyClock(widget.selected ?? zone).dayOf(now);
+    return '${isSameDay ? '' : '${FamilyClock.weekday(day)} '}${there.time(now)}';
+  }
+}
+
+class _ResultRow extends StatelessWidget {
+  const _ResultRow(
+    this.title, {
+    required this.detail,
+    this.time,
+    this.isPicked = false,
+    required this.onTap,
+  });
+
+  final String title;
+  final String detail;
+  final String? time;
+  final bool isPicked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = TextStyle(fontSize: 13, color: context.colors.mutedText);
+    return Semantics(
+      button: true,
+      selected: isPicked,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          child: Row(
+            spacing: 12,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      title,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: isPicked ? FontWeight.w600 : null,
+                      ),
+                    ),
+                    Text(detail, overflow: TextOverflow.ellipsis, style: muted),
+                  ],
+                ),
+              ),
+              if (time case final time?) Text(time, style: muted),
+              if (isPicked) const Icon(Icons.check, size: 20),
             ],
           ),
         ),

@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:burp_log/models/entry.dart';
 import 'package:burp_log/models/entry_filter.dart';
 import 'package:burp_log/models/family_settings.dart';
 import 'package:burp_log/services/export.dart';
 import 'package:burp_log/services/family_clock.dart';
+import 'package:burp_log/services/places.dart';
 import 'package:burp_log/services/stats.dart';
 import 'package:burp_log/services/zone_names.dart';
 import 'package:burp_log/services/zone_search.dart';
@@ -276,13 +278,15 @@ void main() {
     expect(names('GMT+5:30'), ['India Standard Time']);
     expect(names('utc -10'), contains('Hawaii Time'));
     expect(names('east'), containsAll(['Eastern Time', 'East Africa Time']));
+    expect(names('africa'), contains('East Africa Time'));
+    expect(names('timo'), ['Timor-Leste Time']);
+    expect(names('new'), isEmpty);
     expect(names('10001'), isEmpty);
-    for (final typed in ['EST', 'GMT+3', '+3', 'x']) {
-      expect(isPlaceSearch(typed), isFalse, reason: typed);
-    }
-    for (final typed in ['CT', '10001', 'Boston', 'India']) {
-      expect(isPlaceSearch(typed), isTrue, reason: typed);
-    }
+    expect(zoneLabel('Africa/Nairobi'), 'EAT');
+    expect(zoneLabel('America/Sao_Paulo'), 'GMT-3');
+    expect(zoneDetail('Africa/Nairobi'), 'EAT, GMT+3');
+    expect(zoneDetail('Africa/Abidjan'), 'GMT');
+    expect(zoneDetail('America/Sao_Paulo'), 'GMT-3');
     expect(zoneOffset('Asia/Kolkata'), 'GMT+5:30');
     expect(zoneOffset('Africa/Abidjan'), 'GMT');
   });
@@ -300,11 +304,68 @@ void main() {
   });
 
   test('every listed time zone exists', () {
-    for (final id in [
-      for (final ids in zonesByName.values) ...ids,
-      for (final ids in zonesByCountry.values) ...ids,
-    ]) {
+    for (final id in [for (final ids in zonesByName.values) ...ids]) {
       expect(tz.timeZoneDatabase.locations, contains(id));
     }
+  });
+
+  group('places', () {
+    final file = File('assets/places.txt').readAsStringSync();
+    final places = Places.parse(file);
+    String? first(String typed) => places.find(typed).firstOrNull?.label;
+
+    test('are found from part of a name, the biggest first', () {
+      expect(first('new york'), 'New York City, NY, United States');
+      expect(first('los an'), 'Los Angeles, CA, United States');
+      expect(first('nairo'), 'Nairobi, Kenya');
+      expect(first('sao pau'), 'São Paulo, Brazil');
+      expect(first('90210'), '90210, Beverly Hills, CA, United States');
+      expect(first('brazi'), 'Brazil');
+      expect(first('texas'), 'Texas, United States');
+    });
+
+    test('are found by short names, and with a state or country', () {
+      expect(first('LA'), 'Los Angeles, CA, United States');
+      expect(first('nyc'), 'New York City, NY, United States');
+      expect(first('uk'), 'United Kingdom');
+      expect(first('korea'), 'South Korea');
+      expect(first('bombay'), 'Mumbai, Maharashtra, India');
+      expect(first('st louis'), 'St. Louis, MO, United States');
+      expect(first('Portland, ME'), 'Portland, ME, United States');
+      expect(first('portland or'), 'Portland, OR, United States');
+      expect(first('paris tex'), 'Paris, TX, United States');
+      expect(first('Coeur d\u2019Alene'), "Coeur d'Alene, ID, United States");
+    });
+
+    test('are not found by anything else', () {
+      expect(
+        places.find('new york').map((place) => place.label),
+        isNot(contains('Jakarta, Indonesia')),
+      );
+      for (final typed in ['', ' ', 'qzxqzx', 'GMT+3', '+3', '\t']) {
+        expect(places.find(typed), isEmpty, reason: typed);
+      }
+    });
+
+    test('keep the right zone near a border', () {
+      const zones = {
+        '79901': 'America/Denver', // El Paso
+        '32501': 'America/Chicago', // Pensacola
+        '47710': 'America/Chicago', // Evansville
+        '97914': 'America/Boise', // Ontario, Oregon
+        '83814': 'America/Los_Angeles', // Coeur d'Alene
+        '85001': 'America/Phoenix',
+        '96813': 'Pacific/Honolulu',
+      };
+      for (final MapEntry(key: zip, value: zone) in zones.entries) {
+        expect(places.find(zip).single.zones, [zone], reason: zip);
+      }
+    });
+
+    test('all have zones with a known name', () {
+      final header = jsonDecode(file.split('\n').first) as Map;
+      final named = {for (final ids in zonesByName.values) ...ids};
+      expect(named, containsAll(header['zones'] as List));
+    });
   });
 }

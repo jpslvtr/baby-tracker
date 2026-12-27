@@ -407,12 +407,18 @@ void main() {
     // The header shows only the time zone in use, and a search for others.
     await tap(find.byType(BackButton));
     await tap(find.byTooltip('Time zone'));
-    expect(find.byType(OptionRow), findsOneWidget);
-    await tester.enterText(find.byType(TextField).last, 'EAT');
+    expect(option('Eastern Time'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'east af');
     await tap(option('East Africa Time'));
     await waitFor(button('EAT'));
     await tap(find.byTooltip('Time zone'));
-    expect(find.byType(OptionRow), findsOneWidget);
+    expect(option('East Africa Time'), findsOneWidget);
+    expect(option('Eastern Time'), findsNothing);
+    // Each place is complete as soon as it shows.
+    await tester.enterText(find.byType(TextField).last, 'new york');
+    await tester.pump();
+    expect(option('New York City, NY, United States'), findsOneWidget);
+    expect(find.textContaining('Eastern Time, E'), findsWidgets);
     await tester.enterText(find.byType(TextField).last, 'EST');
     await tap(option('Eastern Time'));
     await waitFor(find.byTooltip('Time zone'));

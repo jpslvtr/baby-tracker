@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
-import '../services/family_clock.dart';
+import '../services/zone_search.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/zone_sheet.dart';
@@ -157,7 +157,7 @@ class _ZoneButton extends StatelessWidget {
         width: 66,
         height: 38,
         child: AppButton(
-          zoneAbbreviation(shown),
+          zoneLabel(shown),
           fontSize: 13,
           padding: const EdgeInsets.symmetric(horizontal: 4),
           onPressed: () async {

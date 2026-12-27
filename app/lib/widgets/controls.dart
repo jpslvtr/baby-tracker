@@ -282,13 +282,11 @@ class OptionRow extends StatelessWidget {
   const OptionRow(
     this.label, {
     super.key,
-    this.detail,
     required this.isPicked,
     required this.onTap,
   });
 
   final String label;
-  final String? detail;
   final bool isPicked;
   final VoidCallback onTap;
 
@@ -301,7 +299,6 @@ class OptionRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Row(
-          spacing: 12,
           children: [
             Expanded(
               child: Text(
@@ -313,8 +310,6 @@ class OptionRow extends StatelessWidget {
                 ),
               ),
             ),
-            if (detail case final detail?)
-              Text(detail, style: TextStyle(color: context.colors.mutedText)),
             if (isPicked) const Icon(Icons.check, size: 20),
           ],
         ),

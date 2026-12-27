@@ -1,9 +1,7 @@
-import 'package:flutter/services.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'family_clock.dart';
 import 'zone_names.dart';
-
-const _channel = MethodChannel('burplog/places');
 
 final _nameById = {
   for (final MapEntry(key: name, value: ids) in zonesByName.entries)
@@ -22,6 +20,15 @@ String zoneOffset(String id) {
   final past = size % 60 == 0 ? '' : ':${'${size % 60}'.padLeft(2, '0')}';
   return 'GMT${minutes < 0 ? '-' : '+'}${size ~/ 60}$past';
 }
+
+/// Such as "EST", or "GMT-3" for zones without letters of their own.
+String zoneLabel(String id) {
+  final letters = zoneAbbreviation(id);
+  return RegExp(r'^[A-Z]+$').hasMatch(letters) ? letters : zoneOffset(id);
+}
+
+/// Such as "EST, GMT-5".
+String zoneDetail(String id) => {zoneLabel(id), zoneOffset(id)}.join(', ');
 
 int _offsetMinutes(String id) =>
     tz.getLocation(id).currentTimeZone.offset.inMinutes;
@@ -44,8 +51,13 @@ const _shortNames = {
   'pt': 'Pacific Time',
 };
 
-/// Zones found without looking up a place: by abbreviation, difference from
-/// GMT or name.
+/// Words that would match nearly every name.
+final _filler = RegExp(r'( standard)? time\b|[()]');
+
+/// Whether any word of [name] starts with [query].
+bool _startsAWord(String name, String query) => ' $name'.contains(' $query');
+
+/// Zones by abbreviation, difference from GMT or part of a name.
 List<String> knownZones(String typed) {
   final query = typed.trim().toLowerCase();
   if (query.isEmpty) return const [];
@@ -59,19 +71,13 @@ List<String> knownZones(String typed) {
   return onePerName([
     ..._nameById.keys.where((id) => _abbreviations(id).contains(query)),
     ...?zonesByName[_shortNames[query]],
-    if (query.length > 2)
+    // Fewer letters would list many zones above the places.
+    if (query.length > 3)
       for (final MapEntry(key: name, value: ids) in zonesByName.entries)
-        if (name.toLowerCase().startsWith(query)) ...ids,
+        if (name.toLowerCase().startsWith(query) ||
+            _startsAWord(name.toLowerCase().replaceAll(_filler, ''), query))
+          ...ids,
   ]);
-}
-
-/// False for what cannot be a place, such as "EST" or "GMT+3". Two letters may
-/// be a state.
-bool isPlaceSearch(String typed) {
-  final query = typed.trim().toLowerCase();
-  if (query.length < 2 || _offset.hasMatch(query)) return false;
-  return query.length == 2 ||
-      !_nameById.keys.any((id) => _abbreviations(id).contains(query));
 }
 
 /// Winter's and summer's, since people type either one all year.
@@ -82,15 +88,4 @@ Set<String> _abbreviations(String id) {
     for (final month in [1, 7])
       tz.TZDateTime(zone, year, month).timeZoneName.toLowerCase(),
   };
-}
-
-/// Zones of a city, state, country or zip code, which Apple looks up. Empty
-/// when there is no such place. Throws a [PlatformException] while offline.
-Future<List<String>> zonesOfPlace(String typed) async {
-  final place = await _channel.invokeMapMethod<String, String>('find', typed);
-  final zone = place?['zone'];
-  if (zone == null || !tz.timeZoneDatabase.locations.containsKey(zone)) {
-    return const [];
-  }
-  return onePerName(zonesByCountry[place?['wholeCountry']] ?? [zone]);
 }
