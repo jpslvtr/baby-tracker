@@ -1,7 +1,7 @@
 import { collection, query, orderBy, where, Timestamp } from 'firebase/firestore';
 import { db, qDocs, ReadSource } from './firebase';
 import { config, birthDate, dayStartLabel, nightStartLabel } from './config';
-import { nowInTZ, toTZDate, parseTZDateTime, formatDateForInput, getSleepDayBounds, computeDaySleepMs, SleepSpan } from './time';
+import { nowInTZ, toTZDate, parseTZDateTime, formatDateForInput, getSleepDayBounds, sleepBetween, SleepSpan } from './time';
 import { convertToOz } from './units';
 
 let dataChart: any = null;
@@ -200,7 +200,7 @@ async function renderGraph(source: ReadSource): Promise<void> {
         for (const dateKey of Object.keys(dateMap)) {
             const [y, m, d] = dateKey.split('-').map(Number);
             const bounds = getSleepDayBounds(new Date(y, m - 1, d));
-            const ms = computeDaySleepMs(allSleepEntries, bounds.start, bounds.end);
+            const ms = sleepBetween(allSleepEntries, bounds.start, bounds.end).ms;
             dateMap[dateKey]['sleep'] = parseFloat((ms / (1000 * 60 * 60)).toFixed(1));
         }
     }

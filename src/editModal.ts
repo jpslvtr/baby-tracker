@@ -1,6 +1,6 @@
 import { doc, writeBatch, Timestamp } from 'firebase/firestore';
 import { db, markChanged } from './firebase';
-import { toTZDate, nowInTZ, parseTZDateTime, formatDateTime } from './time';
+import { toTZDate, parseTZDateTime, formatDateTime } from './time';
 import { detectBrand, setPastBrandOption } from './formula';
 import { loadTimeline } from './timeline';
 import { loadWeeklyView } from './weekly';
@@ -72,7 +72,7 @@ export function openEditModal(docId: string, data: any): void {
     } else if (data.type === 'Sleep') {
         el<HTMLElement>('edit-sleep-fields').style.display = 'block';
         el<HTMLInputElement>('edit-sleep-start-time').value = startTimeValue;
-        el<HTMLInputElement>('edit-sleep-end-time').value = formatDateTime(data.endTime ? toTZDate(data.endTime.toDate()) : nowInTZ());
+        el<HTMLInputElement>('edit-sleep-end-time').value = data.endTime ? formatDateTime(toTZDate(data.endTime.toDate())) : '';
         el<HTMLTextAreaElement>('edit-sleep-notes').value = data.notes || '';
     } else if (data.type === 'Solids') {
         el<HTMLElement>('edit-solids-fields').style.display = 'block';

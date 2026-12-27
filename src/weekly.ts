@@ -1,7 +1,7 @@
 import { collection, query, orderBy, where, Timestamp } from 'firebase/firestore';
 import { db, qDocs, ReadSource } from './firebase';
-import { features, isVisible, isAddable, showStat, anyBottleVisible, birthDate, vitaminDStartDate, dayStartLabel, nightStartLabel } from './config';
-import { nowInTZ, toTZDate, getWeekStart, getWeekEnd, formatDateOnly, getSleepDayBounds, computeDaySleepMs, formatSleepDuration, tzDateToDateStr, SleepSpan } from './time';
+import { features, isVisible, isAddable, showStat, anyBottleVisible, birthDate, vitaminDStartDate, nightStartLabel } from './config';
+import { nowInTZ, toTZDate, getWeekStart, getWeekEnd, formatDateOnly, getSleepDayBounds, sleepBetween, formatSleepDuration, tzDateToDateStr, SleepSpan } from './time';
 import { convertToOz, formatBothUnits } from './units';
 import { fetchVitaminDDays } from './vitaminD';
 
@@ -93,7 +93,7 @@ function dayCardHTML(stats: DayStats): string {
                 <div class="stat-group">
                     <div class="stat-group-title">Sleep</div>
                     <div class="stat-line">Total: ${formatSleepDuration(stats.sleepMs)}</div>
-                    <div class="stat-line" style="font-size: 11px; color: #888;">${DAY_NAMES[(stats.date.getDay() + 6) % 7]} ${nightStartLabel} - ${DAY_NAMES[(stats.date.getDay() + 1) % 7]} ${dayStartLabel}</div>
+                    <div class="stat-line" style="font-size: 11px; color: #888;">${DAY_NAMES[(stats.date.getDay() + 6) % 7]} ${nightStartLabel} - ${dayName} ${nightStartLabel}</div>
                 </div>` : '';
 
     return `
@@ -224,7 +224,7 @@ async function renderWeekly(source: ReadSource): Promise<void> {
                 diapers: { total: 0, pee: 0, poo: 0, mixed: 0 },
                 pumps: { total: 0, sessions: 0 },
                 solids: { sessions: 0 },
-                sleepMs: computeDaySleepMs(allSleepEntries, sleepBounds.start, sleepBounds.end)
+                sleepMs: sleepBetween(allSleepEntries, sleepBounds.start, sleepBounds.end).ms
             };
         });
 
@@ -289,8 +289,9 @@ async function renderWeekly(source: ReadSource): Promise<void> {
             setTimeout(() => {
                 const currentDayElement = weeklyContainer.children[currentDayIndex] as HTMLElement;
                 if (currentDayElement) {
-                    const scrollPosition = currentDayElement.offsetLeft - (weeklyContainer.offsetWidth / 2) + (currentDayElement.offsetWidth / 2);
-                    weeklyContainer.scrollTo({ left: Math.max(0, scrollPosition), behavior: 'smooth' });
+                    const card = currentDayElement.getBoundingClientRect();
+                    const row = weeklyContainer.getBoundingClientRect();
+                    weeklyContainer.scrollBy({ left: card.left + card.width / 2 - row.left - row.width / 2, behavior: 'smooth' });
                 }
             }, 100);
         }
