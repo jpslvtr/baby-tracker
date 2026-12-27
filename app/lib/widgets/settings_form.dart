@@ -331,6 +331,7 @@ class SettingsFormState extends State<SettingsForm> {
     return SettingRow(
       label,
       color: isDone ? context.colors.mutedText : null,
+      labelAlign: on ? TextAlign.start : TextAlign.end,
       onTap: isDone
           ? null
           : () => _change(() {

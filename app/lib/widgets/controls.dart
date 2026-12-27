@@ -475,6 +475,7 @@ class SettingRow extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.color,
+    this.labelAlign = TextAlign.start,
   });
 
   /// Shows [value], and opens a picker when tapped.
@@ -484,6 +485,7 @@ class SettingRow extends StatelessWidget {
     required String value,
     required VoidCallback this.onTap,
   }) : color = null,
+       labelAlign = TextAlign.start,
        trailing = _PickedValue(value);
 
   static SettingRow choice<T>(
@@ -502,6 +504,9 @@ class SettingRow extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final Color? color;
+
+  /// Only matters without a [trailing] control.
+  final TextAlign labelAlign;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -528,6 +533,7 @@ class SettingRow extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
+                    textAlign: labelAlign,
                     style: TextStyle(fontSize: 15, color: color),
                   ),
                 ),
