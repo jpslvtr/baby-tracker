@@ -54,6 +54,8 @@ jobs:
           cp tools/example-firebase.plist app/ios/Runner/GoogleService-Info.plist
       - name: Start a simulator
         run: |
+          # The app test starts a family in this Mac's time zone, and expects New York's.
+          sudo systemsetup -settimezone America/New_York
           id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
           xcrun simctl boot "$id"
           echo "PHONE=$id" >> "$GITHUB_ENV"
