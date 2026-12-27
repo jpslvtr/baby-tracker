@@ -159,6 +159,15 @@ class AppState extends ChangeNotifier {
     final session = ++_session;
     unawaited(_prefs.setStringList(_familyKey, [user.uid, family.path]));
     _settingsSubscription?.cancel();
+    // Without saved settings, a connection that never answers would leave the
+    // app loading forever.
+    unawaited(
+      Future<void>.delayed(answerLimit, () {
+        if (session == _session && _stage is Loading) {
+          _show(const LoadFailed());
+        }
+      }),
+    );
     _settingsSubscription = store
         .watchSettings(family)
         .listen(
@@ -179,12 +188,23 @@ class AppState extends ChangeNotifier {
         );
   }
 
-  Future<void> deleteAccount(User user, Family? family) => auth.deleteAccount(
-    user,
-    deleteData: () async {
-      if (family != null) await _leave(user, family);
-    },
-  );
+  Future<void> deleteAccount(User user, Family? family) async {
+    var hasLeft = false;
+    try {
+      await auth.deleteAccount(
+        user,
+        deleteData: () async {
+          if (family == null) return;
+          await _leave(user, family);
+          hasLeft = true;
+        },
+      );
+    } catch (_) {
+      // The account is still there, so show where it can be tried again.
+      if (hasLeft) retry();
+      rethrow;
+    }
+  }
 
   Future<void> leaveFamily(User user, Family family) async {
     await _leave(user, family);

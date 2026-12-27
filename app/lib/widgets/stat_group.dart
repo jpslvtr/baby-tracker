@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/entry.dart';
+import '../models/entry_filter.dart';
 import '../models/family_settings.dart';
 import '../services/stats.dart';
 import '../theme.dart';
@@ -41,22 +42,41 @@ class StatGroup extends StatelessWidget {
   );
 }
 
-List<(String, String)> feedLines(Totals totals, FamilySettings settings) => [
-  if (settings.anyBottleVisible || settings.solids.isVisible)
-    ('Number of Feeds', '${totals.feeds}'),
-  if (settings.breastMilk.showsStat(totals.breastMilkOz))
-    ('Breast Milk', Volume(totals.breastMilkOz, VolumeUnit.oz).label),
-  if (settings.formula.showsStat(totals.formulaOz))
-    ('Formula', Volume(totals.formulaOz, VolumeUnit.oz).label),
-  if (settings.anyBottleVisible)
-    ('Total Milk Volume', Volume(totals.milkOz, VolumeUnit.oz).label),
-  if (settings.solids.showsStat(totals.solids))
-    ('Solid Sessions', '${totals.solids}'),
-];
+/// Leaves out what [filter] does not cover, since it was not counted.
+List<(String, String)> feedLines(
+  Totals totals,
+  FamilySettings settings, {
+  EntryFilter filter = EntryFilter.all,
+}) {
+  bool covers(EntryFilter kind) =>
+      filter == EntryFilter.all ||
+      filter == kind ||
+      filter == EntryFilter.bottles && kind != EntryFilter.solids;
+  final countsMilk = covers(EntryFilter.bottles);
+  return [
+    if (settings.anyBottleAddable ||
+        settings.solids.isAddable ||
+        totals.feeds > 0)
+      ('Number of Feeds', '${totals.feeds}'),
+    if (covers(EntryFilter.breastMilk) &&
+        settings.breastMilk.showsStat(totals.breastMilkOz))
+      ('Breast Milk', Volume(totals.breastMilkOz, VolumeUnit.oz).label),
+    if (covers(EntryFilter.formula) &&
+        settings.formula.showsStat(totals.formulaOz))
+      ('Formula', Volume(totals.formulaOz, VolumeUnit.oz).label),
+    if (countsMilk && (settings.anyBottleAddable || totals.milkOz > 0))
+      ('Total Milk Volume', Volume(totals.milkOz, VolumeUnit.oz).label),
+    if (covers(EntryFilter.solids) && settings.solids.showsStat(totals.solids))
+      ('Solid Sessions', '${totals.solids}'),
+  ];
+}
 
-List<(String, String)> diaperLines(Totals totals) => [
-  ('Pee', '${totals.pee}'),
-  ('Poo', '${totals.poo}'),
+List<(String, String)> diaperLines(
+  Totals totals, {
+  EntryFilter filter = EntryFilter.all,
+}) => [
+  if (filter != EntryFilter.poo) ('Pee', '${totals.pee}'),
+  if (filter != EntryFilter.pee) ('Poo', '${totals.poo}'),
 ];
 
 List<(String, String)> pumpLines(Totals totals) => [

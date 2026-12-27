@@ -167,9 +167,9 @@ void main() {
     await waitFor(find.text('Join your family'));
     await type('Invite Code', 'ABCD2345');
     await tapText('Join');
-    await waitFor(find.textContaining('not valid or has expired'));
+    await waitFor(find.textContaining('not valid'));
     await tapText('Start tracking');
-    await waitFor(find.text('Choose the birth date.'));
+    await waitFor(find.text('Choose the birth date'));
 
     // Set up with every feature on.
     await typeSetting('Name', 'Robin');
@@ -242,6 +242,14 @@ void main() {
     await add('Pump');
     await type('Amount', '100');
     await tap(button('Add Entry').last);
+    // Too much for one session, so it asks first.
+    await tapText('Cancel');
+    expect(
+      (await entries.where('type', isEqualTo: 'Pump').get()).docs,
+      isEmpty,
+    );
+    await tap(button('Add Entry').last);
+    await tapText('Save Anyway');
     expect((await stored('Pump'))['amount'], 100);
 
     await add('Solids');
@@ -309,7 +317,7 @@ void main() {
     await tapText('Graphs');
     await tapText('Update Graph');
     await waitFor(find.textContaining('at least one data series'));
-    for (final label in ['Bottle - All', 'Sleep (hrs, 7pm-7am)', 'Pump']) {
+    for (final label in ['Bottle - All', 'Sleep (hrs, 7pm-7pm)', 'Pump']) {
       await tap(find.widgetWithText(CheckRow, label));
     }
     await tapText('Update Graph');
@@ -370,6 +378,36 @@ void main() {
     await tapText('Done');
     expect((await settings())['brands'], ['Brand B', 'Similac']);
     expect((await settings())['pastBrands'], ['Brand A']);
+
+    // A mistyped brand can be deleted, but not one that a bottle uses.
+    final bottle = await entries.add({
+      'type': 'Feed',
+      'subType': 'Formula',
+      'startTime': Timestamp.now(),
+      'amount': 4,
+      'unit': 'oz',
+      'formulaType': 'Brand B',
+      'notes': 'Brand B\n',
+    });
+    await tap(settingRow('Formula Brands'));
+    await tester.enterText(brandField, 'Simlac');
+    await tap(find.byTooltip('Add brand'));
+    await tap(option('Simlac'));
+    await tap(find.byTooltip('Delete Simlac'));
+    await waitUntilGone(option('Simlac'));
+    await tap(option('Brand B'));
+    await tap(find.byTooltip('Delete Brand B'));
+    await waitFor(find.textContaining('Past bottles use Brand B'));
+    await bottle.delete();
+    // Meanwhile another phone changes something else, which stays.
+    await db.doc('families/$familyId').set({
+      'settings': {'unit': 'ml'},
+    }, SetOptions(merge: true));
+    await tap(option('Brand B'));
+    await tapText('Done');
+    expect((await settings())['brands'], ['Similac', 'Brand B']);
+    expect((await settings())['pastBrands'], ['Brand A']);
+    expect((await settings())['unit'], 'ml');
 
     // With everything off, nothing is left to time or add.
     const features = [
@@ -456,6 +494,10 @@ void main() {
     await tapText('Leave this family');
     await tap(find.widgetWithText(TextButton, 'Leave'));
     await waitFor(find.text('Join your family'));
+    // The code let one person in, once.
+    await type('Invite Code', code.data!);
+    await tapText('Join');
+    await waitFor(find.textContaining('already used'));
     // Confirming as someone else deletes nothing.
     emulatorEmail = first;
     await tap(find.byTooltip('Account'));

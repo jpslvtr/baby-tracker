@@ -17,8 +17,10 @@ import '../widgets/entry_form.dart';
 import '../widgets/tab_panel.dart';
 
 /// Saves without waiting for the server, which never answers while offline.
-void saveInBackground(BuildContext context, Future<void> write) {
-  final messenger = ScaffoldMessenger.of(context);
+///
+/// Takes the messenger, because the widget that started the change may be gone
+/// by the time it is confirmed.
+void saveInBackground(ScaffoldMessengerState messenger, Future<void> write) {
   write.catchError((Object error) {
     debugPrint('Write failed: $error');
     messenger.showSnackBar(
@@ -41,14 +43,19 @@ class AddTab extends StatefulWidget {
 class _AddTabState extends State<AddTab> {
   EntryKind? _kind;
   Widget? _status;
+  bool _isStatusFading = false;
   Timer? _statusTimer;
 
   void _showStatus(Widget status) {
     _statusTimer?.cancel();
-    setState(() => _status = status);
+    setState(() {
+      _status = status;
+      _isStatusFading = false;
+    });
+    // It keeps its space, so the page does not move.
     _statusTimer = Timer(
       const Duration(seconds: 3),
-      () => setState(() => _status = null),
+      () => setState(() => _isStatusFading = true),
     );
   }
 
@@ -71,10 +78,7 @@ class _AddTabState extends State<AddTab> {
         : build(const []);
 
     return withSleeps((sleeps) {
-      final latest = sleeps?.firstOrNull;
-      final ongoing = latest is SleepEntry && latest.end == null
-          ? latest
-          : null;
+      final ongoing = openSleeps(sleeps ?? const [], DateTime.now());
       return TabPanel(
         slivers: [
           SliverToBoxAdapter(
@@ -112,7 +116,7 @@ class _AddTabState extends State<AddTab> {
                           ),
                         ),
                         if (kind == null ||
-                            kind == EntryKind.sleep && ongoing != null)
+                            kind == EntryKind.sleep && ongoing.isNotEmpty)
                           const SizedBox(height: 12),
                         if (kind == null)
                           AppButton(
@@ -124,37 +128,39 @@ class _AddTabState extends State<AddTab> {
                               ),
                             ),
                           )
-                        else if (kind == EntryKind.sleep &&
-                            ongoing != null) ...[
-                          AppButton(
-                            'End Sleep Now',
-                            tone: ButtonTone.primary,
-                            onPressed: () => saveInBackground(
-                              context,
-                              store.save(
-                                family,
-                                SleepEntry(
-                                  id: ongoing.id,
-                                  start: ongoing.start,
-                                  notes: ongoing.notes,
-                                  end: DateTime.now(),
+                        else if (kind == EntryKind.sleep && ongoing.isNotEmpty)
+                          for (final (index, sleep) in ongoing.indexed) ...[
+                            if (index > 0) const SizedBox(height: 16),
+                            AppButton(
+                              'End Sleep Now',
+                              tone: ButtonTone.primary,
+                              onPressed: () => saveInBackground(
+                                ScaffoldMessenger.of(context),
+                                store.save(
+                                  family,
+                                  SleepEntry(
+                                    id: sleep.id,
+                                    start: sleep.start,
+                                    notes: sleep.notes,
+                                    end: DateTime.now(),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          StatusBox.error(
-                            'Sleep entry ongoing since '
-                            '${clock.dateTime(ongoing.start)}. '
-                            'End that entry before adding a new one.',
-                          ),
-                        ] else
+                            StatusBox.error(
+                              'Sleep entry ongoing since '
+                              '${clock.dateTime(sleep.start)}. '
+                              'End that entry before adding a new one.',
+                            ),
+                          ]
+                        else
                           EntryForm(
                             key: ValueKey(kind),
                             ready: widget.ready,
                             kind: kind,
                             onSubmit: (entry) {
                               saveInBackground(
-                                context,
+                                ScaffoldMessenger.of(context),
                                 store.save(family, entry),
                               );
                               _kind = null;
@@ -165,7 +171,12 @@ class _AddTabState extends State<AddTab> {
                               );
                             },
                           ),
-                        ?_status,
+                        if (_status case final status?)
+                          AnimatedOpacity(
+                            opacity: _isStatusFading ? 0 : 1,
+                            duration: const Duration(milliseconds: 200),
+                            child: status,
+                          ),
                       ],
                     ),
                   ),
@@ -187,21 +198,21 @@ class _Timers extends StatelessWidget {
 
   final Ready ready;
   final List<Entry>? sleeps;
-  final SleepEntry? ongoing;
+  final List<SleepEntry> ongoing;
 
   @override
   Widget build(BuildContext context) {
     final settings = ready.settings;
-    final latest = sleeps?.firstOrNull;
-    final wokeAt = latest is SleepEntry ? latest.end : null;
+    // Two open sleeps are one sleep that both parents logged.
+    final asleepSince = ongoing.lastOrNull?.start;
 
     final tiles = [
       if (settings.sleep.isAddable) ...[
         _TimerTile(
-          label: ongoing == null ? 'Time Awake' : 'Time Asleep',
+          label: ongoing.isEmpty ? 'Time Awake' : 'Time Asleep',
           value: (now) => sleeps == null
               ? 'Loading...'
-              : _since(ongoing?.start ?? wokeAt, now, 'sleep'),
+              : _since(asleepSince ?? lastWoke(sleeps!), now, 'sleep'),
         ),
         _TimerTile(
           label: 'Sleep Time (${hourLabel(settings.dayStartHour)}+)',
@@ -280,11 +291,7 @@ class _Timers extends StatelessWidget {
             ? null
             : (now) => [
                 'Next $what:',
-                ...projectedTimes(
-                  last,
-                  intervalHours,
-                  now,
-                ).map(ready.clock.time),
+                ...nextTimes(last, intervalHours, now, ready.clock),
               ].join('\n'),
       );
     },
@@ -292,7 +299,8 @@ class _Timers extends StatelessWidget {
 }
 
 /// Builds with the entries for [tracked], newest first, or null while they
-/// load. Looks past the recent days only when they have none.
+/// load. Looks past the recent days only when they have none, and then further
+/// back each time until it finds one.
 class _Latest extends StatelessWidget {
   const _Latest({
     required this.ready,
@@ -309,17 +317,40 @@ class _Latest extends StatelessWidget {
     final Ready(:family, :clock) = ready;
     final store = context.read<AppState>().store;
     final (:type, :count) = tracked.source!;
+
+    Widget searchBack(int count) => LiveQuery<List<Entry>>(
+      query: (family.id, type, count),
+      watch: () => store.watchLatest(family, type, count),
+      builder: (_, older) {
+        final found = older?.where(tracked.matches).toList();
+        return found != null && found.isEmpty && older!.length == count
+            ? searchBack(count * 5)
+            : builder(found);
+      },
+    );
+
     return LiveQuery<List<Entry>>(
       query: (family.id, clock.recentDays),
       watch: () => store.watchRecent(family, clock),
       builder: (_, recent) {
         final found = recent?.where(tracked.matches).toList();
-        if (found == null || found.isNotEmpty) return builder(found);
+        final needsOlder = found != null && found.isEmpty;
+        // The same widgets either way, so that a form inside keeps what was
+        // typed when the first recent entry arrives.
         return LiveQuery<List<Entry>>(
-          query: (family.id, type, count),
-          watch: () => store.watchLatest(family, type, count),
-          builder: (_, older) =>
-              builder(older?.where(tracked.matches).toList()),
+          query: (family.id, type, count, needsOlder),
+          watch: () => needsOlder
+              ? store.watchLatest(family, type, count)
+              : const Stream.empty(),
+          builder: (_, older) {
+            if (!needsOlder) return builder(found);
+            final matching = older?.where(tracked.matches).toList();
+            return matching != null &&
+                    matching.isEmpty &&
+                    older!.length == count
+                ? searchBack(count * 5)
+                : builder(matching);
+          },
         );
       },
     );
@@ -375,7 +406,8 @@ class _VitaminD extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final CalendarDay today = ready.clock.today;
+    // The family's day, so that phones in two zones agree on it.
+    final CalendarDay today = FamilyClock(ready.settings.timeZone).today;
     return LiveQuery<Set<CalendarDay>>(
       query: (ready.family.id, today),
       watch: () => store.watchVitaminD(ready.family, today, today),
@@ -389,7 +421,7 @@ class _VitaminD extends StatelessWidget {
             onChanged: given == null
                 ? null
                 : (value) => saveInBackground(
-                    context,
+                    ScaffoldMessenger.of(context),
                     store.setVitaminD(ready.family, today, value),
                   ),
           ),

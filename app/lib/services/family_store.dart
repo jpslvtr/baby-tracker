@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -47,6 +48,9 @@ class Family {
   bool get isWebsite => id == null;
 }
 
+/// How long to wait for the server before saying that it does not answer.
+const answerLimit = Duration(seconds: 20);
+
 class FamilyStore {
   FamilyStore(this._db);
 
@@ -54,6 +58,9 @@ class FamilyStore {
 
   static const _codeAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   static const _inviteLifetime = Duration(days: 7);
+
+  /// A whole history takes longer than one answer.
+  static const _exportLimit = Duration(seconds: 60);
   final _random = Random.secure();
 
   String _randomCode(int length) => [
@@ -74,7 +81,7 @@ class FamilyStore {
     final (userDoc, usesWebsite) = await (
       _userDoc(user).get(),
       _canReadWebsite(),
-    ).wait;
+    ).wait.timeout(answerLimit);
     final familyId = userDoc.data()?['familyId'];
     if (familyId is String) return Family.shared(_db, familyId);
     return usesWebsite ? Family.website(_db) : null;
@@ -108,7 +115,15 @@ class FamilyStore {
         );
       });
 
+  /// A write waits for as long as the phone is offline, and still goes through
+  /// later, so this fails first when there is no connection.
+  Future<void> _requireConnection(User user) =>
+      _userDoc(user)
+          .get(const GetOptions(source: Source.server))
+          .timeout(answerLimit);
+
   Future<Family> createFamily(User user, FamilySettings settings) async {
+    await _requireConnection(user);
     final family = Family.shared(_db, _db.collection('families').doc().id);
     final batch = _db.batch()
       ..set(family._settings, {
@@ -117,13 +132,57 @@ class FamilyStore {
         'createdAt': FieldValue.serverTimestamp(),
       })
       ..set(_userDoc(user), {'familyId': family.id});
-    await batch.commit();
+    await batch.commit().timeout(answerLimit);
     return family;
   }
 
-  Future<void> saveSettings(Family family, FamilySettings settings) => family
-      ._settings
-      .set({'settings': settings.toMap()}, SetOptions(merge: true));
+  /// Sends only what differs from [saved], so that it does not undo what
+  /// someone else changed in the meantime.
+  Future<void> saveSettings(
+    Family family,
+    FamilySettings settings, {
+    FamilySettings? saved,
+  }) {
+    final before = saved?.toMap();
+    return family._settings.set({
+      'settings': {
+        for (final MapEntry(:key, :value) in settings.toMap().entries)
+          if (before == null || jsonEncode(before[key]) != jsonEncode(value))
+            key: value,
+      },
+    }, SetOptions(merge: true));
+  }
+
+  /// Whether any bottle names this formula brand.
+  Future<bool> isBrandUsed(Family family, String brand) async {
+    Future<bool> finds(Query<Map<String, dynamic>> query) async =>
+        (await query
+                .limit(1)
+                .get(const GetOptions(source: Source.server))
+                .timeout(answerLimit))
+            .docs
+            .isNotEmpty;
+    final (byField, byNote) = await (
+      finds(family.entries.where('formulaType', isEqualTo: brand)),
+      // Older bottles only name the brand in the first line of the notes.
+      finds(
+        family.entries
+            .where('notes', isGreaterThanOrEqualTo: brand)
+            .where('notes', isLessThan: '$brand\n\uf8ff'),
+      ),
+    ).wait;
+    return byField || byNote;
+  }
+
+  /// False once the phone has lost its connection.
+  Stream<bool> watchIsCurrent(Family family) => family._settings
+      .snapshots(includeMetadataChanges: true)
+      .map((doc) => !doc.metadata.isFromCache)
+      .distinct();
+
+  /// Whether this person joined the website's family with a code.
+  Stream<bool> watchIsGuest(User user) =>
+      _guestDoc(user).snapshots().map((doc) => doc.exists);
 
   Future<String> createInvite(User user, Family family) async {
     final code = _randomCode(8);
@@ -137,14 +196,21 @@ class FamilyStore {
 
   Future<Family> joinFamily(User user, String typedCode) async {
     const invalid = UserFacingError(
-      'That code is not valid or has expired. Ask for a new one.',
+      'That code is not valid, was already used or has expired. '
+      'Ask for a new one.',
     );
     final code = typedCode.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
     if (code.length != 8) throw invalid;
 
-    final invite = (await _db.doc('invites/$code').get()).data();
+    final inviteDoc = _db.doc('invites/$code');
+    final invite =
+        (await inviteDoc
+                .get(const GetOptions(source: Source.server))
+                .timeout(answerLimit))
+            .data();
     final familyId = invite?['familyId'];
-    final batch = _db.batch();
+    // Each code lets one person in, so it goes away in the same step.
+    final batch = _db.batch()..delete(inviteDoc);
     final Family family;
     if (invite?['website'] == true) {
       family = Family.website(_db);
@@ -161,7 +227,7 @@ class FamilyStore {
       throw invalid;
     }
     try {
-      await batch.commit();
+      await batch.commit().timeout(answerLimit);
     } on FirebaseException catch (error) {
       if (error.code == 'permission-denied' || error.code == 'not-found') {
         throw invalid;
@@ -174,16 +240,18 @@ class FamilyStore {
   /// Removes this person. The last member to leave deletes the family's data.
   Future<void> leaveFamily(User user, Family family) async {
     if (family.isWebsite) return _stopBeingGuest(user);
-    final members = (await family._settings.get(
-      const GetOptions(source: Source.server),
-    )).data()?['memberIds'];
+    final members =
+        (await family._settings
+                .get(const GetOptions(source: Source.server))
+                .timeout(answerLimit))
+            .data()?['memberIds'];
     final isLast = members is List && members.length <= 1;
     // Both changes land together, so nobody is left half in a family.
     final leave = _db.batch()..delete(_userDoc(user));
     if (isLast) {
       await _deleteAll(family.entries);
       await _deleteAll(family.vitaminD);
-      await family._marker.delete();
+      await family._marker.delete().timeout(answerLimit);
       await _deleteAll(
         _db.collection('invites').where('createdBy', isEqualTo: user.uid),
       );
@@ -193,12 +261,12 @@ class FamilyStore {
         'memberIds': FieldValue.arrayRemove([user.uid]),
       });
     }
-    await leave.commit();
+    await leave.commit().timeout(answerLimit);
   }
 
   Future<void> _stopBeingGuest(User user) async {
     try {
-      await _guestDoc(user).delete();
+      await _guestDoc(user).delete().timeout(answerLimit);
     } on FirebaseException catch (error) {
       // Without app sign-ups there are no guests, and the rules refuse this.
       if (error.code != 'permission-denied') rethrow;
@@ -209,13 +277,14 @@ class FamilyStore {
     while (true) {
       final page = await query
           .limit(400)
-          .get(const GetOptions(source: Source.server));
+          .get(const GetOptions(source: Source.server))
+          .timeout(answerLimit);
       if (page.docs.isEmpty) return;
       final batch = _db.batch();
       for (final doc in page.docs) {
         batch.delete(doc.reference);
       }
-      await batch.commit();
+      await batch.commit().timeout(answerLimit);
     }
   }
 
@@ -245,7 +314,7 @@ class FamilyStore {
       family,
       from,
       to,
-    ).get(const GetOptions(source: Source.server)),
+    ).get(const GetOptions(source: Source.server)).timeout(_exportLimit),
   );
 
   /// What was logged lately, which is much quicker to find than the latest
@@ -304,7 +373,7 @@ class FamilyStore {
       family,
       from,
       to,
-    ).get(const GetOptions(source: Source.server)),
+    ).get(const GetOptions(source: Source.server)).timeout(_exportLimit),
   );
 
   Future<void> setVitaminD(Family family, CalendarDay day, bool given) =>

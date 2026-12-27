@@ -23,7 +23,7 @@ struct TimeSinceWidget: Widget {
 // MARK: Loading
 
 struct TimesEntry: TimelineEntry {
-  let date = Date()
+  var date = Date()
   /// Nil until someone signs in to the app.
   let snapshot: TimeSinceSnapshot?
   let choices: ChooseTracked
@@ -60,8 +60,9 @@ struct TimesProvider: AppIntentTimelineProvider {
     let snapshot = await currentSnapshot()
     let due = (snapshot?.savedAt ?? .now).addingTimeInterval(refreshInterval)
     // A failed check leaves an old time, so wait a little before trying again.
+    let dates = [Date()] + (snapshot?.changes(after: .now) ?? [])
     return Timeline(
-      entries: [TimesEntry(snapshot: snapshot, choices: choices)],
+      entries: dates.map { TimesEntry(date: $0, snapshot: snapshot, choices: choices) },
       policy: .after(max(due, .now + 5 * 60)))
   }
 }
@@ -90,20 +91,58 @@ enum Reading {
 }
 
 extension TimeSinceSnapshot {
-  private var isAsleep: Bool { sleeps.first.map { $0.end == nil } ?? false }
+  /// A sleep still open after this long was probably never ended.
+  private static let longestOpenSleep: TimeInterval = 24 * 3600
 
-  func label(_ tracked: Tracked) -> String {
+  /// Set while asleep. Two open sleeps are one that both parents logged.
+  private func asleepSince(_ now: Date) -> Date? {
+    guard let newest = sleeps.first else { return nil }
+    let open = sleeps.filter {
+      $0.end == nil && now.timeIntervalSince($0.start) < Self.longestOpenSleep
+    }
+    return open.last?.start ?? (newest.end == nil ? newest.start : nil)
+  }
+
+  /// Overlapping sleeps count once.
+  private func slept(from: Date, to now: Date) -> TimeInterval {
+    var total: TimeInterval = 0
+    var countedTo = from
+    for sleep in sleeps.sorted(by: { $0.start < $1.start }) {
+      let isForgotten = now.timeIntervalSince(sleep.start) >= Self.longestOpenSleep
+      let end = min(sleep.end ?? (isForgotten ? sleep.start : now), now)
+      let start = max(sleep.start, countedTo)
+      guard end > start else { continue }
+      total += end.timeIntervalSince(start)
+      countedTo = end
+    }
+    return total
+  }
+
+  /// When a new day starts, for sleep and for Vitamin D, so that yesterday's
+  /// answers go away on time.
+  func changes(after now: Date) -> [Date] {
+    let midnight = DateComponents(hour: 0, minute: 0, second: 0)
+    let dayStart = DateComponents(hour: dayStartHour, minute: 0, second: 0)
+    let dates = [
+      calendar.nextDate(after: now, matching: midnight, matchingPolicy: .nextTime),
+      calendar.nextDate(after: now, matching: dayStart, matchingPolicy: .nextTime),
+      familyCalendar.nextDate(after: now, matching: midnight, matchingPolicy: .nextTime),
+    ]
+    return Set(dates.compactMap { $0 }).sorted()
+  }
+
+  func label(_ tracked: Tracked, at now: Date) -> String {
     switch tracked {
-    case .sleep: isAsleep ? "Time Asleep" : "Time Awake"
+    case .sleep: asleepSince(now) == nil ? "Time Awake" : "Time Asleep"
     case .sleepToday: "Sleep Time (\(dayStartHour % 12 == 0 ? 12 : dayStartHour % 12)\(dayStartHour < 12 ? "am" : "pm")+)"
     default: tracked.choiceLabel
     }
   }
 
   /// Fits a Lock Screen widget.
-  func shortLabel(_ tracked: Tracked) -> String {
+  func shortLabel(_ tracked: Tracked, at now: Date) -> String {
     switch tracked {
-    case .sleep: isAsleep ? "Asleep" : "Awake"
+    case .sleep: asleepSince(now) == nil ? "Awake" : "Asleep"
     case .sleepToday: "Slept"
     case .diaper: "Diaper"
     case .pee: "Pee"
@@ -117,20 +156,19 @@ extension TimeSinceSnapshot {
     }
   }
 
-  func reading(_ tracked: Tracked) -> Reading {
+  func reading(_ tracked: Tracked, at now: Date) -> Reading {
     switch tracked {
     case .sleep:
-      return sleeps.first.map { .since($0.end ?? $0.start) } ?? .missing
+      return (asleepSince(now) ?? sleeps.compactMap(\.end).max()).map { .since($0) } ?? .missing
     case .sleepToday:
-      let now = Date()
       guard
         let dayStart = calendar.date(bySettingHour: dayStartHour, minute: 0, second: 0, of: now)
       else { return .missing }
-      let total = sleeps.filter { $0.start >= dayStart }
-        .reduce(0) { $0 + ($1.end ?? now).timeIntervalSince($1.start) }
-      return isAsleep && total > 0 ? .since(now - total) : .total(total)
+      let total = slept(from: dayStart, to: now)
+      let isAsleep = asleepSince(now) != nil
+      return isAsleep && now >= dayStart ? .since(now - total) : .total(total)
     case .vitaminD:
-      return .done(vitaminDDays.contains(dayName(.now)))
+      return .done(vitaminDDays.contains(dayName(now)))
     default:
       return times[tracked.rawValue].map { .since($0) } ?? .missing
     }
@@ -198,13 +236,13 @@ struct TimesView: View {
   private func reading(_ one: Tracked, in snapshot: TimeSinceSnapshot) -> some View {
     switch family {
     case .systemMedium:
-      GridView(snapshot: snapshot, shown: entry.choices.several(6, from: snapshot.offered))
+      GridView(snapshot: snapshot, now: entry.date, shown: entry.choices.several(6, from: snapshot.offered))
     case .accessoryRectangular:
-      RowsView(snapshot: snapshot, shown: entry.choices.several(3, from: snapshot.offered))
-    case .accessoryCircular: RoundView(snapshot: snapshot, tracked: one)
+      RowsView(snapshot: snapshot, now: entry.date, shown: entry.choices.several(3, from: snapshot.offered))
+    case .accessoryCircular: RoundView(snapshot: snapshot, now: entry.date, tracked: one)
     case .accessoryInline:
-      Text("\(snapshot.shortLabel(one)) \(snapshot.reading(one).text)")
-    default: OneView(snapshot: snapshot, tracked: one)
+      Text("\(snapshot.shortLabel(one, at: entry.date)) \(snapshot.reading(one, at: entry.date).text)")
+    default: OneView(snapshot: snapshot, now: entry.date, tracked: one)
     }
   }
 
@@ -241,12 +279,13 @@ extension Text {
 
 struct OneView: View {
   let snapshot: TimeSinceSnapshot
+  let now: Date
   let tracked: Tracked
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      MicroLabel(text: snapshot.label(tracked))
-      snapshot.reading(tracked).text.reading(size: 30, lines: 3)
+      MicroLabel(text: snapshot.label(tracked, at: now))
+      snapshot.reading(tracked, at: now).text.reading(size: 30, lines: 3)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
@@ -254,6 +293,7 @@ struct OneView: View {
 
 struct GridView: View {
   let snapshot: TimeSinceSnapshot
+  let now: Date
   let shown: [Tracked]
 
   var body: some View {
@@ -262,8 +302,8 @@ struct GridView: View {
         HStack(spacing: 12) {
           ForEach(start..<min(start + 2, shown.count), id: \.self) { index in
             VStack(alignment: .leading, spacing: 1) {
-              MicroLabel(text: snapshot.label(shown[index]))
-              snapshot.reading(shown[index]).text.reading(size: 17)
+              MicroLabel(text: snapshot.label(shown[index], at: now))
+              snapshot.reading(shown[index], at: now).text.reading(size: 17)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
           }
@@ -277,23 +317,24 @@ struct GridView: View {
 /// The wide Lock Screen widget.
 struct RowsView: View {
   let snapshot: TimeSinceSnapshot
+  let now: Date
   let shown: [Tracked]
 
   var body: some View {
     if shown.count == 1 {
       VStack(alignment: .leading, spacing: 2) {
-        MicroLabel(text: snapshot.label(shown[0]))
-        snapshot.reading(shown[0]).text.reading(size: 20)
+        MicroLabel(text: snapshot.label(shown[0], at: now))
+        snapshot.reading(shown[0], at: now).text.reading(size: 20)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
     } else {
       VStack(spacing: 2) {
         ForEach(shown.indices, id: \.self) { index in
           HStack(spacing: 4) {
-            Text(snapshot.shortLabel(shown[index]))
+            Text(snapshot.shortLabel(shown[index], at: now))
               .font(.system(size: 13))
               .fixedSize()
-            snapshot.reading(shown[index]).text.reading(size: 13)
+            snapshot.reading(shown[index], at: now).text.reading(size: 13)
               .multilineTextAlignment(.trailing)
               .frame(maxWidth: .infinity, alignment: .trailing)
           }
@@ -306,17 +347,18 @@ struct RowsView: View {
 /// The round Lock Screen widget.
 struct RoundView: View {
   let snapshot: TimeSinceSnapshot
+  let now: Date
   let tracked: Tracked
 
   var body: some View {
     ZStack {
       AccessoryWidgetBackground()
       VStack(spacing: 0) {
-        Text(snapshot.shortLabel(tracked))
+        Text(snapshot.shortLabel(tracked, at: now))
           .font(.system(size: 10))
           .lineLimit(1)
           .minimumScaleFactor(0.7)
-        snapshot.reading(tracked).compactText.reading(size: 14)
+        snapshot.reading(tracked, at: now).compactText.reading(size: 14)
           .multilineTextAlignment(.center)
       }
       .padding(.horizontal, 4)

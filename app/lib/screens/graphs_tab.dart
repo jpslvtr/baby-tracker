@@ -14,34 +14,38 @@ import '../widgets/controls.dart';
 import '../widgets/live_entries.dart';
 import '../widgets/tab_panel.dart';
 
-enum _Series {
-  breastMilk('Bottle - Breast Milk', EntryColors.breastMilk, 'oz'),
-  formula('Bottle - Formula', EntryColors.formula, 'oz'),
-  milk('Bottle - All', Color(0xFF9C27B0), 'oz'),
-  pee('Diaper - Pee', null, null),
-  poo('Diaper - Poo', Color(0xFF795548), null),
-  mixed('Diaper - Mixed', EntryColors.mixedDiaper, null),
-  diapers('Diaper - All', Color(0xFF607D8B), null),
-  pumped('Pump', EntryColors.pump, 'oz'),
-  sleep('Sleep', EntryColors.sleep, 'hrs');
+enum _Measure { volume, count, hours }
 
-  const _Series(this._name, this._color, this._unit);
+enum _Series {
+  breastMilk('Bottle - Breast Milk', EntryColors.breastMilk, _Measure.volume),
+  formula('Bottle - Formula', EntryColors.formula, _Measure.volume),
+  milk('Bottle - All', Color(0xFF9C27B0), _Measure.volume),
+  pee('Diaper - Pee', null, _Measure.count),
+  poo('Diaper - Poo', Color(0xFF795548), _Measure.count),
+  mixed('Diaper - Mixed', EntryColors.mixedDiaper, _Measure.count),
+  diapers('Diaper - All', Color(0xFF607D8B), _Measure.count),
+  pumped('Pump', EntryColors.pump, _Measure.volume),
+  sleep('Sleep', EntryColors.sleep, _Measure.hours);
+
+  const _Series(this._name, this._color, this._measure);
   final String _name;
   final Color? _color;
 
   /// Yellow differs between light and dark, so it is not listed above.
   Color colorIn(Palette colors) => _color ?? colors.yellow;
 
-  /// Null for plain counts.
-  final String? _unit;
+  final _Measure _measure;
 
   String label(FamilySettings settings) => this == sleep
       ? '$_name (hrs, ${hourLabel(settings.nightStartHour)}-'
-            '${hourLabel(settings.dayStartHour)})'
+            '${hourLabel(settings.nightStartHour)})'
       : _name;
 
-  String describe(double value) =>
-      _unit == null ? '${value.round()}' : '${value.toStringAsFixed(1)} $_unit';
+  String describe(double value, FamilySettings settings) => switch (_measure) {
+    _Measure.volume => '${value.toStringAsFixed(1)} ${settings.unit.name}',
+    _Measure.count => '${value.round()}',
+    _Measure.hours => '${value.toStringAsFixed(1)} hrs',
+  };
 
   bool isOffered(FamilySettings settings) => switch (this) {
     breastMilk => settings.breastMilk.isVisible,
@@ -52,7 +56,15 @@ enum _Series {
     pee || poo || mixed || diapers => settings.diapers.isVisible,
   };
 
-  double valueOf(Totals totals, Duration sleepTime) => switch (this) {
+  double valueOf(Totals totals, Duration sleepTime, VolumeUnit unit) {
+    final amount = _amount(totals, sleepTime);
+    return _measure == _Measure.volume
+        ? Volume(amount, VolumeUnit.oz).convertedTo(unit).amount
+        : amount;
+  }
+
+  /// Volumes are in ounces.
+  double _amount(Totals totals, Duration sleepTime) => switch (this) {
     breastMilk => totals.breastMilkOz,
     formula => totals.formulaOz,
     milk => totals.milkOz,
@@ -227,22 +239,27 @@ class _GraphCard extends StatelessWidget {
     final sleepTimes = [
       for (final day in days)
         graph.series.contains(_Series.sleep)
-            ? sleepForDay(
+            ? sleepForDays(
                 [
-                  for (var offset = -2; offset <= 1; offset++)
+                  for (var offset = -2; offset <= 0; offset++)
                     ...?sleepsByDay[day.addDays(offset)],
                 ],
                 day,
+                day,
                 clock,
                 settings,
-              )
+              ).duration
             : Duration.zero,
     ];
     final values = {
       for (final series in graph.series)
         series: [
           for (final (i, day) in days.indexed)
-            series.valueOf(byDay[day] ?? Totals(), sleepTimes[i]),
+            series.valueOf(
+              byDay[day] ?? Totals(),
+              sleepTimes[i],
+              settings.unit,
+            ),
         ],
     };
     final highest = values.values.expand((points) => points).reduce(max);
@@ -285,7 +302,7 @@ class _GraphCard extends StatelessWidget {
           leftTitles: AxisTitles(
             axisNameSize: 20,
             axisNameWidget: Text(
-              'Amount (oz) / Count / Hours',
+              'Amount (${settings.unit.name}) / Count / Hours',
               style: axisText,
             ),
             sideTitles: SideTitles(
@@ -338,7 +355,7 @@ class _GraphCard extends StatelessWidget {
                 LineTooltipItem(
                   '${position == 0 ? '${FamilyClock.monthAndDay(days[spot.x.round()])}\n' : ''}'
                   '${graph.series[spot.barIndex].label(settings)}: '
-                  '${graph.series[spot.barIndex].describe(spot.y)}',
+                  '${graph.series[spot.barIndex].describe(spot.y, settings)}',
                   TextStyle(color: context.colors.background, fontSize: 11),
                 ),
             ],

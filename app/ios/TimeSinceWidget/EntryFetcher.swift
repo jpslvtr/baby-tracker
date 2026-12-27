@@ -44,7 +44,9 @@ struct EntryFetcher {
     for tracked in snapshot.offered {
       guard let type = tracked.storedType else { continue }
       let newest = entries[type]?.first(where: tracked.matches)
-      fresh.times[tracked.rawValue] = time(newest?["startTime"])
+      // One from further back than this looks still counts.
+      fresh.times[tracked.rawValue] =
+        time(newest?["startTime"]) ?? snapshot.times[tracked.rawValue]
     }
     return fresh
   }

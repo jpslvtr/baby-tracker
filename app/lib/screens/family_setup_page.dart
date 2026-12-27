@@ -94,6 +94,12 @@ class _FamilySetupPageState extends State<FamilySetupPage> {
                         child: TextField(
                           controller: _code,
                           autocorrect: false,
+                          scrollPadding: const EdgeInsets.fromLTRB(
+                            20,
+                            20,
+                            20,
+                            110,
+                          ),
                           textCapitalization: TextCapitalization.characters,
                         ),
                       ),

@@ -18,6 +18,9 @@ struct TimeSinceSnapshot: Codable {
   /// Empty for the website's family, which lives at the top of the database.
   var familyPath: String
   var timeZone: String
+  /// Decides which day a Vitamin D drop belongs to. Missing from times saved by
+  /// older versions of the app.
+  var familyTimeZone: String?
   var dayStartHour: Int
   var usesEmulator: Bool
   /// When everything below was last known to be current.
@@ -51,8 +54,15 @@ extension TimeSinceSnapshot {
     return calendar
   }
 
+  var familyCalendar: Calendar {
+    var family = calendar
+    if let zone = familyTimeZone.flatMap(TimeZone.init(identifier:)) { family.timeZone = zone }
+    return family
+  }
+
+  /// Such as "2026-12-24", in the family's zone.
   func dayName(_ date: Date) -> String {
-    let day = calendar.dateComponents([.year, .month, .day], from: date)
+    let day = familyCalendar.dateComponents([.year, .month, .day], from: date)
     return String(format: "%04d-%02d-%02d", day.year!, day.month!, day.day!)
   }
 }
