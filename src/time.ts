@@ -163,21 +163,39 @@ export interface SleepSpan {
     endTime: Date | null;
 }
 
-export function computeDaySleepMs(sleepEntries: SleepSpan[], dayStart: Date, dayEnd: Date): number {
-    let totalMs = 0;
-    for (const entry of sleepEntries) {
-        if (!entry.endTime) continue;
-        const clampedStart = Math.max(entry.startTime.getTime(), dayStart.getTime());
-        const clampedEnd = Math.min(entry.endTime.getTime(), dayEnd.getTime());
-        if (clampedEnd > clampedStart) {
-            totalMs += (clampedEnd - clampedStart);
-        }
-    }
-    return totalMs;
+const LONGEST_OPEN_SLEEP_MS = 24 * 60 * 60 * 1000;
+
+export interface SleepTotal {
+    ms: number;
+    count: number;
 }
 
-// For a given date (fields in selected TZ), a "sleep day" spans from the
-// previous day at nightStartHour to the next day at dayStartHour.
+// Sleep between two moments. Overlapping sleeps, as when both parents log the
+// same nap, count once. A sleep in progress counts up to now, unless it is so
+// old that someone forgot to end it.
+export function sleepBetween(sleeps: SleepSpan[], from: Date, to: Date): SleepTotal {
+    const now = Date.now();
+    const spans = sleeps
+        .map(({ startTime, endTime }) => {
+            const start = startTime.getTime();
+            const end = endTime?.getTime() ?? (now - start < LONGEST_OPEN_SLEEP_MS ? now : start);
+            return { start: Math.max(start, from.getTime()), end: Math.min(end, to.getTime()) };
+        })
+        .filter(span => span.end > span.start)
+        .sort((a, b) => a.start - b.start);
+
+    const total = { ms: 0, count: 0 };
+    let countedTo = -Infinity;
+    for (const { start, end } of spans) {
+        if (start >= countedTo) total.count++;
+        total.ms += Math.max(0, end - Math.max(start, countedTo));
+        countedTo = Math.max(countedTo, end);
+    }
+    return total;
+}
+
+// A day's sleep runs from the evening before to that evening, so each night
+// belongs to the day it ends on and days add up to the total.
 export function getSleepDayBounds(date: Date): { start: Date; end: Date } {
     const d = new Date(date);
     d.setHours(0, 0, 0, 0);
@@ -186,9 +204,7 @@ export function getSleepDayBounds(date: Date): { start: Date; end: Date } {
     prevDay.setDate(prevDay.getDate() - 1);
     const start = parseTZDateTime(`${tzDateToDateStr(prevDay)}T${hourInput(features.sleep.nightStartHour)}`);
 
-    const nextDay = new Date(d);
-    nextDay.setDate(nextDay.getDate() + 1);
-    const end = parseTZDateTime(`${tzDateToDateStr(nextDay)}T${hourInput(features.sleep.dayStartHour)}`);
+    const end = parseTZDateTime(`${tzDateToDateStr(d)}T${hourInput(features.sleep.nightStartHour)}`);
 
     return { start, end };
 }

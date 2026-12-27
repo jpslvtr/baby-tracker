@@ -1,7 +1,7 @@
 import { collection, query, where, orderBy, limit, Timestamp } from 'firebase/firestore';
 import { db, qDocsCacheFirst, ReadSource } from './firebase';
 import { features, isAddable, anyBottleAddable } from './config';
-import { nowInTZ, toTZDate, parseTZDateTime, formatDateTime, formatClockTime, formatTimeDifference, formatElapsed, msUntilMidnightTZ } from './time';
+import { nowInTZ, parseTZDateTime, formatDateTime, formatClockTime, formatTimeDifference, formatElapsed, msUntilMidnightTZ, sleepBetween, SleepSpan } from './time';
 
 // The "time since" values are cached in localStorage so the per-second display
 // tick never touches Firestore.
@@ -100,18 +100,20 @@ export async function updateLastSleepEndTime(source: ReadSource = 'server'): Pro
             collection(db, 'entries'),
             where('type', '==', 'Sleep'),
             orderBy('startTime', 'desc'),
-            limit(1)
+            limit(20)
         );
         const snapshot = await qDocsCacheFirst(q, source);
 
         if (!snapshot.empty) {
-            const data = snapshot.docs[0].data();
-            if (data.endTime) {
-                localStorage.setItem('lastSleepEndTime', data.endTime.toDate().toISOString());
+            const sleeps = snapshot.docs.map((d: any) => d.data());
+            if (sleeps[0].endTime) {
+                // Overlapping sleeps can end in a different order than they start.
+                const lastEnd = Math.max(...sleeps.filter((s: any) => s.endTime).map((s: any) => s.endTime.toMillis()));
+                localStorage.setItem('lastSleepEndTime', new Date(lastEnd).toISOString());
                 localStorage.removeItem('sleepInProgressStart');
             } else {
                 localStorage.removeItem('lastSleepEndTime');
-                localStorage.setItem('sleepInProgressStart', data.startTime.toDate().toISOString());
+                localStorage.setItem('sleepInProgressStart', sleeps[0].startTime.toDate().toISOString());
             }
         } else {
             localStorage.removeItem('lastSleepEndTime');
@@ -124,39 +126,41 @@ export async function updateLastSleepEndTime(source: ReadSource = 'server'): Pro
     }
 }
 
-// Sums today's sleep since dayStartHour (daytime naps).
+// Sums today's sleep since dayStartHour, including the rest of a sleep that
+// started earlier.
 export async function updateNapTime(source: ReadSource = 'server'): Promise<void> {
     try {
         const nowTZ = nowInTZ();
         const dayStartTZ = new Date(nowTZ);
         dayStartTZ.setHours(features.sleep.dayStartHour, 0, 0, 0);
         const dayStart = parseTZDateTime(formatDateTime(dayStartTZ));
+        const dayBefore = new Date(dayStart.getTime() - 24 * 60 * 60 * 1000);
 
         const q = query(
             collection(db, 'entries'),
             where('type', '==', 'Sleep'),
-            where('startTime', '>=', Timestamp.fromDate(dayStart)),
+            where('startTime', '>=', Timestamp.fromDate(dayBefore)),
             orderBy('startTime', 'asc')
         );
         // Cache-first callers (e.g. the optimistic add path) read the pending
         // write locally; fall back to the server if the cache has nothing yet.
         const snapshot = await qDocsCacheFirst(q, source);
 
-        let completedMs = 0;
-        let inProgressStartTime: string | null = null;
+        const ended: SleepSpan[] = [];
+        let openStart: Date | null = null;
 
         snapshot.forEach((docSnapshot: any) => {
             const data = docSnapshot.data();
             const startTime: Date = data.startTime.toDate();
-
-            if (startTime >= dayStart && toTZDate(startTime).toDateString() === nowTZ.toDateString()) {
-                if (data.endTime) {
-                    completedMs += data.endTime.toDate().getTime() - startTime.getTime();
-                } else {
-                    inProgressStartTime = startTime.toISOString();
-                }
+            if (data.endTime) {
+                ended.push({ startTime, endTime: data.endTime.toDate() });
+            } else {
+                openStart ??= startTime < dayStart ? dayStart : startTime;
             }
         });
+        // The sleep in progress covers everything after it started.
+        const completedMs = sleepBetween(ended, dayStart, openStart ?? new Date()).ms;
+        const inProgressStartTime = (openStart as Date | null)?.toISOString();
 
         localStorage.setItem('napTimeCompletedMs', String(completedMs));
         if (inProgressStartTime) {
@@ -269,7 +273,7 @@ function updateNapTimeDisplay(): void {
     let totalMs = parseInt(localStorage.getItem('napTimeCompletedMs') || '0', 10);
     const inProgressStartStr = localStorage.getItem('napTimeInProgressStart');
     if (inProgressStartStr) {
-        totalMs += Date.now() - new Date(inProgressStartStr).getTime();
+        totalMs += Math.max(0, Date.now() - new Date(inProgressStartStr).getTime());
     }
 
     displayElement.textContent = totalMs <= 0 ? '0m' : formatElapsed(totalMs);
@@ -299,16 +303,18 @@ export function stopDisplayTimer(): void {
 }
 
 // Only features shown on the Add Entry tab are queried.
-export async function updateAllEventTimes(): Promise<void> {
-    const updates: Promise<void>[] = [updateLastDiaperTimes()];
-    if (anyBottleAddable()) updates.push(updateLastBottleTime());
-    if (isAddable(features.solids.state)) updates.push(updateLastSolidsTime());
-    if (isAddable(features.pumping.state)) updates.push(updateLastPumpTime());
-    if (isAddable(features.sleep.state)) updates.push(updateLastSleepEndTime(), updateNapTime());
+export async function updateAllEventTimes(source: ReadSource = 'server'): Promise<void> {
+    const updates: Promise<void>[] = [updateLastDiaperTimes(source)];
+    if (anyBottleAddable()) updates.push(updateLastBottleTime(source));
+    if (isAddable(features.solids.state)) updates.push(updateLastSolidsTime(source));
+    if (isAddable(features.pumping.state)) updates.push(updateLastPumpTime(source));
+    if (isAddable(features.sleep.state)) updates.push(updateLastSleepEndTime(source), updateNapTime(source));
     await Promise.all(updates);
 }
 
 export async function startAllTimers(): Promise<void> {
+    // Times from the last visit show while newer ones load.
+    if (localStorage.getItem('lastPeeTime')) startDisplayTimer();
     await updateAllEventTimes();
     startDisplayTimer();
 }

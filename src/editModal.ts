@@ -1,6 +1,6 @@
-import { doc, writeBatch, Timestamp } from 'firebase/firestore';
+import { doc, writeBatch, Timestamp, WriteBatch } from 'firebase/firestore';
 import { db, markChanged } from './firebase';
-import { toTZDate, nowInTZ, parseTZDateTime, formatDateTime } from './time';
+import { toTZDate, parseTZDateTime, formatDateTime } from './time';
 import { detectBrand, setPastBrandOption } from './formula';
 import { loadTimeline } from './timeline';
 import { loadWeeklyView } from './weekly';
@@ -72,7 +72,7 @@ export function openEditModal(docId: string, data: any): void {
     } else if (data.type === 'Sleep') {
         el<HTMLElement>('edit-sleep-fields').style.display = 'block';
         el<HTMLInputElement>('edit-sleep-start-time').value = startTimeValue;
-        el<HTMLInputElement>('edit-sleep-end-time').value = formatDateTime(data.endTime ? toTZDate(data.endTime.toDate()) : nowInTZ());
+        el<HTMLInputElement>('edit-sleep-end-time').value = data.endTime ? formatDateTime(toTZDate(data.endTime.toDate())) : '';
         el<HTMLTextAreaElement>('edit-sleep-notes').value = data.notes || '';
     } else if (data.type === 'Solids') {
         el<HTMLElement>('edit-solids-fields').style.display = 'block';
@@ -178,10 +178,22 @@ function buildUpdate(now: Date): Record<string, unknown> {
 function refreshAfterWrite(): void {
     loadTimeline();
     loadWeeklyView();
-    updateAllEventTimes();
+    // The page may hold too few entries to know the latest, so ask the server too.
+    updateAllEventTimes('cache').then(() => updateAllEventTimes());
 }
 
-export async function saveEdit(): Promise<void> {
+// The local copy changes at once, so the page does not wait for the server. A
+// refused change is undone there too, so refresh again to show that.
+function commitInBackground(batch: WriteBatch, failure: string): void {
+    batch.commit().catch(error => {
+        console.error(failure, error);
+        refreshAfterWrite();
+        alert(failure);
+    });
+    refreshAfterWrite();
+}
+
+export function saveEdit(): void {
     if (!currentEditingEntryId) return;
     const statusDiv = el<HTMLDivElement>('edit-status');
 
@@ -189,16 +201,8 @@ export async function saveEdit(): Promise<void> {
         const batch = writeBatch(db);
         batch.update(doc(db, 'entries', currentEditingEntryId), buildUpdate(new Date()));
         markChanged(batch);
-        await batch.commit();
-
-        statusDiv.className = 'success';
-        statusDiv.textContent = 'Entry updated successfully!';
-        statusDiv.style.display = 'block';
-
-        setTimeout(() => {
-            closeEditModal();
-            refreshAfterWrite();
-        }, 1000);
+        commitInBackground(batch, 'Failed to update entry');
+        closeEditModal();
     } catch (error) {
         statusDiv.className = 'error';
         statusDiv.textContent = error instanceof Error ? error.message : 'Failed to update entry';
@@ -206,18 +210,13 @@ export async function saveEdit(): Promise<void> {
     }
 }
 
-export async function deleteEntry(docId: string): Promise<void> {
+export function deleteEntry(docId: string): void {
     if (!confirm('Are you sure you want to delete this entry?')) {
         return;
     }
 
-    try {
-        const batch = writeBatch(db);
-        batch.delete(doc(db, 'entries', docId));
-        markChanged(batch);
-        await batch.commit();
-        refreshAfterWrite();
-    } catch {
-        alert('Failed to delete entry');
-    }
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'entries', docId));
+    markChanged(batch);
+    commitInBackground(batch, 'Failed to delete entry');
 }

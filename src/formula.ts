@@ -37,12 +37,12 @@ export function populateBrandSelect(select: HTMLSelectElement, includePlaceholde
     addOption(select, OTHER, OTHER);
 }
 
-// Past brands are no longer offered, but entries saved with one must stay
-// editable without their type changing. The option is added/removed rather
+// Past brands and brands added in the iOS app are not offered, but entries saved
+// with one must stay editable without their type changing. The option is added/removed rather
 // than hidden because iOS Safari ignores hidden/display:none on <option>.
 export function setPastBrandOption(select: HTMLSelectElement, brand: string): void {
     select.querySelectorAll('option[data-past-brand]').forEach(o => o.remove());
-    if (features.formula.pastBrands.includes(brand) && !brands.includes(brand)) {
+    if (brand && brand !== OTHER && !brands.includes(brand)) {
         addOption(select, brand, brand, select.querySelector(`option[value="${OTHER}"]`)).dataset.pastBrand = '';
     }
 }
@@ -68,7 +68,7 @@ function applyBrand(fields: BrandFields): void {
     const selectedType = select.value;
     const currentNotes = notes.value;
     const lines = currentNotes.split('\n');
-    const firstLineIsType = lines.length > 0 && isBrandLine(lines[0]);
+    const firstLineIsType = isBrandLine(lines[0]) || (lines[0] !== '' && [...select.options].some(o => o.value === lines[0]));
 
     if (selectedType === OTHER) {
         if (firstLineIsType) {

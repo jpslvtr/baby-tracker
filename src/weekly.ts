@@ -1,7 +1,7 @@
 import { collection, query, orderBy, where, Timestamp } from 'firebase/firestore';
 import { db, qDocs, ReadSource } from './firebase';
-import { features, isVisible, isAddable, showStat, anyBottleVisible, birthDate, vitaminDStartDate, dayStartLabel, nightStartLabel } from './config';
-import { nowInTZ, toTZDate, getWeekStart, getWeekEnd, formatDateOnly, getSleepDayBounds, computeDaySleepMs, formatSleepDuration, tzDateToDateStr, SleepSpan } from './time';
+import { features, isVisible, isAddable, showStat, anyBottleVisible, birthDate, vitaminDStartDate, nightStartLabel } from './config';
+import { nowInTZ, toTZDate, getWeekStart, getWeekEnd, formatDateOnly, getSleepDayBounds, sleepBetween, formatSleepDuration, tzDateToDateStr, SleepSpan } from './time';
 import { convertToOz, formatBothUnits } from './units';
 import { fetchVitaminDDays } from './vitaminD';
 
@@ -23,12 +23,15 @@ interface DayStats {
 // Public entry point: paint instantly from the local cache, then refresh from
 // the server in the background.
 export async function loadWeeklyView(): Promise<void> {
+    const thisVersion = ++weeklyViewVersion;
     try {
-        await renderWeekly('cache');
+        await renderWeekly('cache', thisVersion);
     } catch {
         // Cache miss / unavailable - the server pass below handles it.
     }
-    await renderWeekly('server');
+    // A newer load has taken over, and this must not cancel it.
+    if (thisVersion !== weeklyViewVersion) return;
+    await renderWeekly('server', thisVersion);
 }
 
 function sleepSpans(snapshot: any, onlySleep: boolean): SleepSpan[] {
@@ -93,7 +96,7 @@ function dayCardHTML(stats: DayStats): string {
                 <div class="stat-group">
                     <div class="stat-group-title">Sleep</div>
                     <div class="stat-line">Total: ${formatSleepDuration(stats.sleepMs)}</div>
-                    <div class="stat-line" style="font-size: 11px; color: #888;">${DAY_NAMES[(stats.date.getDay() + 6) % 7]} ${nightStartLabel} - ${DAY_NAMES[(stats.date.getDay() + 1) % 7]} ${dayStartLabel}</div>
+                    <div class="stat-line" style="font-size: 11px; color: #888;">${DAY_NAMES[(stats.date.getDay() + 6) % 7]} ${nightStartLabel} - ${dayName} ${nightStartLabel}</div>
                 </div>` : '';
 
     return `
@@ -106,8 +109,7 @@ function dayCardHTML(stats: DayStats): string {
             `;
 }
 
-async function renderWeekly(source: ReadSource): Promise<void> {
-    const thisVersion = ++weeklyViewVersion;
+async function renderWeekly(source: ReadSource, thisVersion: number): Promise<void> {
     const weeklyStats = document.getElementById('weekly-stats') as HTMLDivElement;
     const loadingDiv = document.getElementById('weekly-loading') as HTMLDivElement;
     const weekRange = document.getElementById('week-range') as HTMLSpanElement;
@@ -224,7 +226,7 @@ async function renderWeekly(source: ReadSource): Promise<void> {
                 diapers: { total: 0, pee: 0, poo: 0, mixed: 0 },
                 pumps: { total: 0, sessions: 0 },
                 solids: { sessions: 0 },
-                sleepMs: computeDaySleepMs(allSleepEntries, sleepBounds.start, sleepBounds.end)
+                sleepMs: sleepBetween(allSleepEntries, sleepBounds.start, sleepBounds.end).ms
             };
         });
 
@@ -289,8 +291,9 @@ async function renderWeekly(source: ReadSource): Promise<void> {
             setTimeout(() => {
                 const currentDayElement = weeklyContainer.children[currentDayIndex] as HTMLElement;
                 if (currentDayElement) {
-                    const scrollPosition = currentDayElement.offsetLeft - (weeklyContainer.offsetWidth / 2) + (currentDayElement.offsetWidth / 2);
-                    weeklyContainer.scrollTo({ left: Math.max(0, scrollPosition), behavior: 'smooth' });
+                    const card = currentDayElement.getBoundingClientRect();
+                    const row = weeklyContainer.getBoundingClientRect();
+                    weeklyContainer.scrollBy({ left: card.left + card.width / 2 - row.left - row.width / 2, behavior: 'smooth' });
                 }
             }, 100);
         }

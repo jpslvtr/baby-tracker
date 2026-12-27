@@ -1,7 +1,7 @@
 import { collection, query, orderBy, where, Timestamp } from 'firebase/firestore';
 import { db, qDocs, ReadSource } from './firebase';
-import { config, birthDate, dayStartLabel, nightStartLabel } from './config';
-import { nowInTZ, toTZDate, parseTZDateTime, formatDateForInput, getSleepDayBounds, computeDaySleepMs, SleepSpan } from './time';
+import { config, birthDate, nightStartLabel } from './config';
+import { nowInTZ, toTZDate, parseTZDateTime, formatDateForInput, getSleepDayBounds, sleepBetween, SleepSpan } from './time';
 import { convertToOz } from './units';
 
 let dataChart: any = null;
@@ -46,7 +46,7 @@ export function setDefaultGraphDates(): void {
     (document.getElementById('graph-end-date') as HTMLInputElement).value = formatDateForInput(nowInTZ());
 }
 
-const SLEEP_LABEL = `Sleep (hrs, ${nightStartLabel}-${dayStartLabel})`;
+const SLEEP_LABEL = `Sleep (hrs, ${nightStartLabel}-${nightStartLabel})`;
 
 const SERIES: Record<string, { label: string; color: string }> = {
     'bottle-breast-milk': { label: 'Bottle - Breast Milk', color: '#4CAF50' },
@@ -87,17 +87,19 @@ export async function updateGraph(): Promise<void> {
     // Make sure Chart.js is loaded (lazy), then paint from cache instantly and
     // refresh from the server.
     await ensureChartLoaded();
+    const thisVersion = ++graphVersion;
     try {
-        await renderGraph('cache');
+        await renderGraph('cache', thisVersion);
     } catch {
         // cache miss - the server pass handles it
     }
-    await renderGraph('server');
+    if (thisVersion !== graphVersion) return;
+    await renderGraph('server', thisVersion);
 }
 
 // Redraws an already-shown graph after a change from another device.
 export function refreshGraphIfShown(): void {
-    if (dataChart) renderGraph('server').catch(e => console.error('Error refreshing graph:', e));
+    if (dataChart) renderGraph('server', ++graphVersion).catch(e => console.error('Error refreshing graph:', e));
 }
 
 function sleepQuery(fromDay: string, toDay: string) {
@@ -117,9 +119,7 @@ function addSleepSpans(snapshot: any, spans: SleepSpan[]): void {
     });
 }
 
-async function renderGraph(source: ReadSource): Promise<void> {
-    const thisVersion = ++graphVersion;
-
+async function renderGraph(source: ReadSource, thisVersion: number): Promise<void> {
     const startDateInput = (document.getElementById('graph-start-date') as HTMLInputElement).value;
     const endDateInput = (document.getElementById('graph-end-date') as HTMLInputElement).value;
     if (!startDateInput || !endDateInput) return;
@@ -200,7 +200,7 @@ async function renderGraph(source: ReadSource): Promise<void> {
         for (const dateKey of Object.keys(dateMap)) {
             const [y, m, d] = dateKey.split('-').map(Number);
             const bounds = getSleepDayBounds(new Date(y, m - 1, d));
-            const ms = computeDaySleepMs(allSleepEntries, bounds.start, bounds.end);
+            const ms = sleepBetween(allSleepEntries, bounds.start, bounds.end).ms;
             dateMap[dateKey]['sleep'] = parseFloat((ms / (1000 * 60 * 60)).toFixed(1));
         }
     }

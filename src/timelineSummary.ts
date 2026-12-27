@@ -1,7 +1,7 @@
 import { collection, query, orderBy, where, Timestamp } from 'firebase/firestore';
 import { db, qDocs, ReadSource } from './firebase';
-import { features, isVisible, showStat, anyBottleVisible, dayStartLabel, nightStartLabel } from './config';
-import { getSleepDayBounds, computeDaySleepMs, SleepSpan } from './time';
+import { features, isVisible, showStat, anyBottleVisible, nightStartLabel } from './config';
+import { getSleepDayBounds, sleepBetween, SleepSpan, SleepTotal } from './time';
 import { convertToOz, formatBothUnits } from './units';
 
 export interface TimelineDoc {
@@ -73,9 +73,9 @@ async function sleepDocsForDay(day: Date, source: ReadSource): Promise<TimelineD
     return docs;
 }
 
-// Total sleep over the filtered days, where each day's sleep runs from the
-// previous night to the next morning. Needs the nights just outside the range.
-async function sleepTotalMs(docs: TimelineDoc[], startDateInput: string, endDateInput: string, source: ReadSource): Promise<number> {
+// Total sleep over the filtered days, from the evening before the first day to
+// the evening of the last. Needs the night just outside the range.
+async function sleepTotal(docs: TimelineDoc[], startDateInput: string, endDateInput: string, source: ReadSource): Promise<SleepTotal> {
     // Keyed by id: the timeline list already includes the previous evening's
     // sleep, which the prior-day query returns again.
     const sleepById = new Map<string, any>();
@@ -103,15 +103,11 @@ async function sleepTotalMs(docs: TimelineDoc[], startDateInput: string, endDate
         endTime: data.endTime ? data.endTime.toDate() : null
     }));
 
-    let totalMs = 0;
-    const currentDay = new Date(sY, sM - 1, sD);
-    const filterEnd = new Date(eY, eM - 1, eD);
-    while (currentDay <= filterEnd) {
-        const bounds = getSleepDayBounds(currentDay);
-        totalMs += computeDaySleepMs(sleepEntries, bounds.start, bounds.end);
-        currentDay.setDate(currentDay.getDate() + 1);
-    }
-    return totalMs;
+    return sleepBetween(
+        sleepEntries,
+        getSleepDayBounds(new Date(sY, sM - 1, sD)).start,
+        getSleepDayBounds(new Date(eY, eM - 1, eD)).end
+    );
 }
 
 // Returns the summary's inner HTML, or null when the filter has no summary.
@@ -160,15 +156,15 @@ export async function buildSummaryHTML(stats: SummaryStats, docs: TimelineDoc[],
     }
 
     if ((typeFilter === 'all' || typeFilter === 'sleep') && showStat(f.sleep.state, stats.sleep.sessions)) {
-        const totalMs = startDateInput && endDateInput ? await sleepTotalMs(docs, startDateInput, endDateInput, source) : 0;
+        const { ms: totalMs, count } = startDateInput && endDateInput ? await sleepTotal(docs, startDateInput, endDateInput, source) : { ms: 0, count: 0 };
         const sleepHrs = Math.floor(totalMs / (1000 * 60 * 60));
         const sleepMins = Math.floor((totalMs % (1000 * 60 * 60)) / (1000 * 60));
         groups.push(`
             <div class="stat-group">
                 <div class="stat-group-title">Sleep</div>
                 <div class="stat-line">Total Sleep: ${sleepHrs}h ${sleepMins}m</div>
-                <div class="stat-line">Number of Sleeps: ${stats.sleep.sessions}</div>
-                <div class="stat-line" style="font-size: 11px; color: #888;">prev day ${nightStartLabel} - next day ${dayStartLabel}</div>
+                <div class="stat-line">Number of Sleeps: ${count}</div>
+                <div class="stat-line" style="font-size: 11px; color: #888;">prev day ${nightStartLabel} - ${nightStartLabel}</div>
             </div>`);
     }
 
