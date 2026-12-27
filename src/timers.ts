@@ -303,16 +303,18 @@ export function stopDisplayTimer(): void {
 }
 
 // Only features shown on the Add Entry tab are queried.
-export async function updateAllEventTimes(): Promise<void> {
-    const updates: Promise<void>[] = [updateLastDiaperTimes()];
-    if (anyBottleAddable()) updates.push(updateLastBottleTime());
-    if (isAddable(features.solids.state)) updates.push(updateLastSolidsTime());
-    if (isAddable(features.pumping.state)) updates.push(updateLastPumpTime());
-    if (isAddable(features.sleep.state)) updates.push(updateLastSleepEndTime(), updateNapTime());
+export async function updateAllEventTimes(source: ReadSource = 'server'): Promise<void> {
+    const updates: Promise<void>[] = [updateLastDiaperTimes(source)];
+    if (anyBottleAddable()) updates.push(updateLastBottleTime(source));
+    if (isAddable(features.solids.state)) updates.push(updateLastSolidsTime(source));
+    if (isAddable(features.pumping.state)) updates.push(updateLastPumpTime(source));
+    if (isAddable(features.sleep.state)) updates.push(updateLastSleepEndTime(source), updateNapTime(source));
     await Promise.all(updates);
 }
 
 export async function startAllTimers(): Promise<void> {
+    // Times from the last visit show while newer ones load.
+    if (localStorage.getItem('lastPeeTime')) startDisplayTimer();
     await updateAllEventTimes();
     startDisplayTimer();
 }

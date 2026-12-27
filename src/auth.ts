@@ -46,6 +46,10 @@ export async function signOutAndReload(): Promise<void> {
     window.location.reload();
 }
 
+// The account that had access last time, so that opening the site does not wait
+// for the server. The check still runs, and closes the site if access ended.
+const ALLOWED_KEY = 'allowedUser';
+
 // Signing out a rejected account can reload the page (in this tab or any
 // other open tab), so the reason is kept in sessionStorage until shown.
 const DENIED_KEY = 'signinDenied';
@@ -66,16 +70,22 @@ export function requireSignIn(onSignedIn: () => void): void {
 
     document.getElementById('signin-button')?.addEventListener('click', signIn);
 
+    const start = (): void => {
+        signinScreen.style.display = 'none';
+        appScreen.style.display = 'block';
+        if (started) return;
+        started = true;
+        onSignedIn();
+    };
+
     onAuthStateChanged(auth, async user => {
+        if (user && localStorage.getItem(ALLOWED_KEY) === user.uid) start();
         if (user && await hasAccess()) {
-            signinScreen.style.display = 'none';
-            appScreen.style.display = 'block';
-            if (!started) {
-                started = true;
-                onSignedIn();
-            }
+            localStorage.setItem(ALLOWED_KEY, user.uid);
+            start();
             return;
         }
+        localStorage.removeItem(ALLOWED_KEY);
 
         if (user) {
             sessionStorage.setItem(DENIED_KEY, user.email ?? 'This account');

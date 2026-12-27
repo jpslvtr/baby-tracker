@@ -87,17 +87,19 @@ export async function updateGraph(): Promise<void> {
     // Make sure Chart.js is loaded (lazy), then paint from cache instantly and
     // refresh from the server.
     await ensureChartLoaded();
+    const thisVersion = ++graphVersion;
     try {
-        await renderGraph('cache');
+        await renderGraph('cache', thisVersion);
     } catch {
         // cache miss - the server pass handles it
     }
-    await renderGraph('server');
+    if (thisVersion !== graphVersion) return;
+    await renderGraph('server', thisVersion);
 }
 
 // Redraws an already-shown graph after a change from another device.
 export function refreshGraphIfShown(): void {
-    if (dataChart) renderGraph('server').catch(e => console.error('Error refreshing graph:', e));
+    if (dataChart) renderGraph('server', ++graphVersion).catch(e => console.error('Error refreshing graph:', e));
 }
 
 function sleepQuery(fromDay: string, toDay: string) {
@@ -117,9 +119,7 @@ function addSleepSpans(snapshot: any, spans: SleepSpan[]): void {
     });
 }
 
-async function renderGraph(source: ReadSource): Promise<void> {
-    const thisVersion = ++graphVersion;
-
+async function renderGraph(source: ReadSource, thisVersion: number): Promise<void> {
     const startDateInput = (document.getElementById('graph-start-date') as HTMLInputElement).value;
     const endDateInput = (document.getElementById('graph-end-date') as HTMLInputElement).value;
     if (!startDateInput || !endDateInput) return;

@@ -39,12 +39,15 @@ export function handleQuickFilter(filterType: string): void {
 // the server in the background. replaceChildren() swaps content atomically so
 // the server pass never blanks the screen.
 export async function loadTimeline(): Promise<void> {
+    const thisVersion = ++timelineVersion;
     try {
-        await renderTimeline('cache');
+        await renderTimeline('cache', thisVersion);
     } catch {
         // Cache miss / unavailable - the server pass below handles it.
     }
-    await renderTimeline('server');
+    // A newer load has taken over, and this must not cancel it.
+    if (thisVersion !== timelineVersion) return;
+    await renderTimeline('server', thisVersion);
 }
 
 function matchesFilter(data: any, typeFilter: string): boolean {
@@ -176,8 +179,7 @@ async function fillPriorPooTimes(timelineList: HTMLElement, source: ReadSource):
     }
 }
 
-async function renderTimeline(source: ReadSource): Promise<void> {
-    const thisVersion = ++timelineVersion;
+async function renderTimeline(source: ReadSource, thisVersion: number): Promise<void> {
     const timelineList = document.getElementById('timeline-list') as HTMLDivElement;
     const loadingDiv = document.getElementById('timeline-loading') as HTMLDivElement;
     const startDateInput = (document.getElementById('start-date-filter') as HTMLInputElement).value;

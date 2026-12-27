@@ -19,9 +19,11 @@ export async function loadVitaminDStatus(): Promise<void> {
     const labelText = document.getElementById('vitamin-d-label-text') as HTMLSpanElement;
 
     try {
-        const vitaminDDoc = await getDoc(doc(db, 'vitaminD', getDateKey(new Date())));
-        checkbox.checked = vitaminDDoc.exists() && vitaminDDoc.data().given === true;
-        labelText.textContent = labelFor(checkbox.checked);
+        for (const source of ['cache', 'server'] as const) {
+            const day = getDateKey(new Date());
+            checkbox.checked = (await fetchVitaminDDays([day], source))[day];
+            labelText.textContent = labelFor(checkbox.checked);
+        }
         statusDiv.textContent = '';
         statusDiv.style.display = 'none';
     } catch (error) {
@@ -45,10 +47,9 @@ async function handleVitaminDChange(event: Event): Promise<void> {
             date: Timestamp.fromDate(today)
         });
         markChanged(batch);
-        await batch.commit();
-
         labelText.textContent = labelFor(checkbox.checked);
         statusDiv.style.display = 'none';
+        await batch.commit();
     } catch (error) {
         console.error('Error saving vitamin D status:', error);
         statusDiv.className = 'error';

@@ -23,12 +23,15 @@ interface DayStats {
 // Public entry point: paint instantly from the local cache, then refresh from
 // the server in the background.
 export async function loadWeeklyView(): Promise<void> {
+    const thisVersion = ++weeklyViewVersion;
     try {
-        await renderWeekly('cache');
+        await renderWeekly('cache', thisVersion);
     } catch {
         // Cache miss / unavailable - the server pass below handles it.
     }
-    await renderWeekly('server');
+    // A newer load has taken over, and this must not cancel it.
+    if (thisVersion !== weeklyViewVersion) return;
+    await renderWeekly('server', thisVersion);
 }
 
 function sleepSpans(snapshot: any, onlySleep: boolean): SleepSpan[] {
@@ -106,8 +109,7 @@ function dayCardHTML(stats: DayStats): string {
             `;
 }
 
-async function renderWeekly(source: ReadSource): Promise<void> {
-    const thisVersion = ++weeklyViewVersion;
+async function renderWeekly(source: ReadSource, thisVersion: number): Promise<void> {
     const weeklyStats = document.getElementById('weekly-stats') as HTMLDivElement;
     const loadingDiv = document.getElementById('weekly-loading') as HTMLDivElement;
     const weekRange = document.getElementById('week-range') as HTMLSpanElement;
