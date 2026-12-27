@@ -16,7 +16,7 @@ Future<void> deleteAccount(
   final agreed = await confirm(
     context,
     title: 'Delete account?',
-    message: family != null && !family.canInvite
+    message: family != null && family.isWebsite
         ? 'This deletes your sign-in. Your family\'s entries stay on the '
               'website. This cannot be undone.'
         : 'This deletes your sign-in. If nobody else is in your family, it '

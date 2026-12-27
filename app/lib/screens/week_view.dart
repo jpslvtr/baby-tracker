@@ -297,7 +297,8 @@ class _DayCard extends StatelessWidget {
         ),
       ],
       if (feeds.isNotEmpty) StatGroup('Feeds', feeds),
-      StatGroup('Diapers', diaperLines(totals)),
+      if (settings.diapers.showsStat(totals.diapers))
+        StatGroup('Diapers', diaperLines(totals)),
       if (settings.pumping.showsStat(totals.pumps))
         StatGroup('Pumps', pumpLines(totals)),
       if (settings.sleep.showsStat(sleep.inSeconds))

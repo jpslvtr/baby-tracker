@@ -84,81 +84,91 @@ class _AddTabState extends State<AddTab> {
                 _Timers(ready: widget.ready, sleeps: sleeps, ongoing: ongoing),
                 if (settings.vitaminD.isAddable)
                   _VitaminD(ready: widget.ready, store: store),
-                Section(
-                  title: 'New Entry',
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      LabeledField(
-                        'Entry Type',
-                        child: Select<EntryKind?>(
-                          value: kind,
-                          options: {
-                            null: 'Select type...',
-                            for (final option in kinds) option: option.label,
-                          },
-                          onChanged: (picked) => setState(() {
-                            _kind = picked;
-                            _status = null;
-                          }),
-                        ),
-                      ),
-                      if (kind == null ||
-                          kind == EntryKind.sleep && ongoing != null)
-                        const SizedBox(height: 12),
-                      if (kind == null)
-                        AppButton(
-                          'Add Entry',
-                          tone: ButtonTone.primary,
-                          onPressed: () => _showStatus(
-                            const StatusBox.error('Select an entry type first'),
+                if (kinds.isEmpty && !settings.vitaminD.isAddable)
+                  const Section(
+                    child: Text(
+                      'Nothing is turned on. Choose what to track in Settings.',
+                    ),
+                  ),
+                if (kinds.isNotEmpty)
+                  Section(
+                    title: 'New Entry',
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LabeledField(
+                          'Entry Type',
+                          child: Select<EntryKind?>(
+                            value: kind,
+                            options: {
+                              null: 'Select type...',
+                              for (final option in kinds) option: option.label,
+                            },
+                            onChanged: (picked) => setState(() {
+                              _kind = picked;
+                              _status = null;
+                            }),
                           ),
-                        )
-                      else if (kind == EntryKind.sleep && ongoing != null) ...[
-                        AppButton(
-                          'End Sleep Now',
-                          tone: ButtonTone.primary,
-                          onPressed: () => saveInBackground(
-                            context,
-                            store.save(
-                              family,
-                              SleepEntry(
-                                id: ongoing.id,
-                                start: ongoing.start,
-                                notes: ongoing.notes,
-                                end: DateTime.now(),
+                        ),
+                        if (kind == null ||
+                            kind == EntryKind.sleep && ongoing != null)
+                          const SizedBox(height: 12),
+                        if (kind == null)
+                          AppButton(
+                            'Add Entry',
+                            tone: ButtonTone.primary,
+                            onPressed: () => _showStatus(
+                              const StatusBox.error(
+                                'Select an entry type first',
+                              ),
+                            ),
+                          )
+                        else if (kind == EntryKind.sleep &&
+                            ongoing != null) ...[
+                          AppButton(
+                            'End Sleep Now',
+                            tone: ButtonTone.primary,
+                            onPressed: () => saveInBackground(
+                              context,
+                              store.save(
+                                family,
+                                SleepEntry(
+                                  id: ongoing.id,
+                                  start: ongoing.start,
+                                  notes: ongoing.notes,
+                                  end: DateTime.now(),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        StatusBox.error(
-                          'Sleep entry ongoing since '
-                          '${clock.dateTime(ongoing.start)}. '
-                          'End that entry before adding a new one.',
-                        ),
-                      ] else
-                        EntryForm(
-                          key: ValueKey(kind),
-                          ready: widget.ready,
-                          kind: kind,
-                          onSubmit: (entry) {
-                            saveInBackground(
-                              context,
-                              store.save(family, entry),
-                            );
-                            _kind = null;
-                            _showStatus(
-                              const StatusBox.success(
-                                'Entry added successfully!',
-                              ),
-                            );
-                          },
-                        ),
-                      ?_status,
-                    ],
+                          StatusBox.error(
+                            'Sleep entry ongoing since '
+                            '${clock.dateTime(ongoing.start)}. '
+                            'End that entry before adding a new one.',
+                          ),
+                        ] else
+                          EntryForm(
+                            key: ValueKey(kind),
+                            ready: widget.ready,
+                            kind: kind,
+                            onSubmit: (entry) {
+                              saveInBackground(
+                                context,
+                                store.save(family, entry),
+                              );
+                              _kind = null;
+                              _showStatus(
+                                const StatusBox.success(
+                                  'Entry added successfully!',
+                                ),
+                              );
+                            },
+                          ),
+                        ?_status,
+                      ],
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -200,8 +210,10 @@ class _Timers extends StatelessWidget {
               : elapsed(napTime(sleeps!, now, ready.clock, settings)),
         ),
       ],
-      _single(Tracked.pee, 'Last Pee', 'pee'),
-      _single(Tracked.poo, 'Last Poo', 'poo'),
+      if (settings.diapers.isAddable) ...[
+        _single(Tracked.pee, 'Last Pee', 'pee'),
+        _single(Tracked.poo, 'Last Poo', 'poo'),
+      ],
       if (settings.anyBottleAddable)
         _single(
           Tracked.bottle,
@@ -219,6 +231,7 @@ class _Timers extends StatelessWidget {
           intervalHours: settings.nextPumpHours,
         ),
     ];
+    if (tiles.isEmpty) return const SizedBox.shrink();
     // The border color shows through the gaps as lines between the tiles.
     return Container(
       margin: const EdgeInsets.only(bottom: 18),

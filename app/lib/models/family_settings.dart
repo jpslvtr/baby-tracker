@@ -97,6 +97,7 @@ class FamilySettings {
     required this.birthDate,
     required this.timeZone,
     this.unit = VolumeUnit.oz,
+    this.diapers = FeatureState.on,
     this.breastMilk = FeatureState.on,
     this.formula = FeatureState.on,
     this.solids = FeatureState.off,
@@ -115,6 +116,7 @@ class FamilySettings {
   final CalendarDay birthDate;
   final String timeZone;
   final VolumeUnit unit;
+  final FeatureState diapers;
   final FeatureState breastMilk;
   final FeatureState formula;
   final FeatureState solids;
@@ -163,6 +165,7 @@ class FamilySettings {
       birthDate: birthDate,
       timeZone: timeZone,
       unit: VolumeUnit.parse(map['unit']),
+      diapers: FeatureState.parse(map['diapers'], FeatureState.on),
       breastMilk: FeatureState.parse(map['breastMilk'], FeatureState.on),
       formula: FeatureState.parse(map['formula'], FeatureState.on),
       solids: FeatureState.parse(map['solids'], FeatureState.off),
@@ -183,6 +186,7 @@ class FamilySettings {
     'birthDate': birthDate.toString(),
     'timeZone': timeZone,
     'unit': unit.name,
+    'diapers': diapers.name,
     'breastMilk': breastMilk.name,
     'formula': formula.name,
     'solids': solids.name,

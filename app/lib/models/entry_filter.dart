@@ -22,8 +22,9 @@ enum EntryFilter {
     formula => settings.formula.isVisible,
     pump => settings.pumping.isVisible,
     sleep => settings.sleep.isVisible,
+    diapers || pee || poo => settings.diapers.isVisible,
     solids => settings.solids.isVisible,
-    _ => true,
+    all => true,
   };
 
   bool matches(Entry entry) => switch (this) {

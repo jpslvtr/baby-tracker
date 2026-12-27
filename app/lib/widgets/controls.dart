@@ -275,6 +275,49 @@ const quickSheet = AnimationStyle(
   reverseDuration: Duration(milliseconds: 160),
 );
 
+const optionHeight = 46.0;
+
+/// One line of a list to pick from.
+class OptionRow extends StatelessWidget {
+  const OptionRow(
+    this.label, {
+    super.key,
+    required this.isPicked,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isPicked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: isPicked,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: isPicked ? FontWeight.w600 : null,
+                ),
+              ),
+            ),
+            if (isPicked) const Icon(Icons.check, size: 20),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 /// Slides up a list that takes one tap, never more than half the screen.
 Future<void> pickOption<T>(
   BuildContext context,
@@ -282,13 +325,12 @@ Future<void> pickOption<T>(
   Map<T, String> options,
   void Function(T value) onPicked,
 ) async {
-  const rowHeight = 46.0;
   final keys = options.keys.toList();
-  final fullHeight = keys.length * rowHeight;
+  final fullHeight = keys.length * optionHeight;
   final height = min(fullHeight, MediaQuery.sizeOf(context).height * 0.4);
-  final currentTop = keys.indexOf(current) * rowHeight;
+  final currentTop = keys.indexOf(current) * optionHeight;
   final scroll = ScrollController(
-    initialScrollOffset: (currentTop - (height - rowHeight) / 2).clamp(
+    initialScrollOffset: (currentTop - (height - optionHeight) / 2).clamp(
       0,
       fullHeight - height,
     ),
@@ -304,34 +346,13 @@ Future<void> pickOption<T>(
         height: height,
         child: ListView.builder(
           controller: scroll,
-          itemExtent: rowHeight,
+          itemExtent: optionHeight,
           itemCount: keys.length,
           itemBuilder: (_, index) {
-            final isCurrent = keys[index] == current;
-            return Semantics(
-              button: true,
-              selected: isCurrent,
-              child: InkWell(
-                onTap: () => Navigator.pop(sheet, (keys[index],)),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          options[keys[index]]!,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: isCurrent ? FontWeight.w600 : null,
-                          ),
-                        ),
-                      ),
-                      if (isCurrent) const Icon(Icons.check, size: 20),
-                    ],
-                  ),
-                ),
-              ),
+            return OptionRow(
+              options[keys[index]]!,
+              isPicked: keys[index] == current,
+              onTap: () => Navigator.pop(sheet, (keys[index],)),
             );
           },
         ),

@@ -3,19 +3,20 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../models/entry.dart';
+import '../models/family_settings.dart';
 
 const _channel = MethodChannel('burplog/export');
 
-/// Opens the iPhone's share sheet with a JSON file of [entries].
-Future<void> shareAsJson(List<Entry> entries, {required String fileName}) =>
-    _channel.invokeMethod('share', {
-      'name': fileName,
-      'text': entriesToJson(entries),
-    });
+/// Opens the iPhone's share sheet with a JSON file.
+Future<void> shareJson(String json, {required String fileName}) =>
+    _channel.invokeMethod('share', {'name': fileName, 'text': json});
 
-String entriesToJson(List<Entry> entries) =>
-    const JsonEncoder.withIndent('  ')
-        .convert([for (final entry in entries) _toJson(entry)]);
+/// Vitamin D is kept by day rather than by time, so its days come last.
+String exportJson(List<Entry> entries, Iterable<CalendarDay> vitaminDDays) =>
+    const JsonEncoder.withIndent('  ').convert([
+      for (final entry in entries) _toJson(entry),
+      for (final day in vitaminDDays) {'type': 'Vitamin D', 'date': '$day'},
+    ]);
 
 Map<String, Object?> _toJson(Entry entry) {
   String time(DateTime instant) => instant.toUtc().toIso8601String();

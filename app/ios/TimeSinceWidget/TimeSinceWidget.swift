@@ -182,25 +182,37 @@ struct TimesView: View {
   var body: some View {
     Group {
       if let snapshot = entry.snapshot {
-        let one = entry.choices.one(from: snapshot.offered)
-        switch family {
-        case .systemMedium:
-          GridView(snapshot: snapshot, shown: entry.choices.several(6, from: snapshot.offered))
-        case .accessoryRectangular:
-          RowsView(snapshot: snapshot, shown: entry.choices.several(3, from: snapshot.offered))
-        case .accessoryCircular: RoundView(snapshot: snapshot, tracked: one)
-        case .accessoryInline:
-          Text("\(snapshot.shortLabel(one)) \(snapshot.reading(one).text)")
-        default: OneView(snapshot: snapshot, tracked: one)
+        if let one = entry.choices.one(from: snapshot.offered) {
+          reading(one, in: snapshot)
+        } else {
+          hint("Nothing tracked")
         }
       } else {
-        Text("Open Burp Log to start")
-          .font(.system(size: 13))
-          .foregroundStyle(.secondary)
-          .minimumScaleFactor(0.5)
+        hint("Open Burp Log to start")
       }
     }
     .containerBackground(Color("WidgetBackground"), for: .widget)
+  }
+
+  @ViewBuilder
+  private func reading(_ one: Tracked, in snapshot: TimeSinceSnapshot) -> some View {
+    switch family {
+    case .systemMedium:
+      GridView(snapshot: snapshot, shown: entry.choices.several(6, from: snapshot.offered))
+    case .accessoryRectangular:
+      RowsView(snapshot: snapshot, shown: entry.choices.several(3, from: snapshot.offered))
+    case .accessoryCircular: RoundView(snapshot: snapshot, tracked: one)
+    case .accessoryInline:
+      Text("\(snapshot.shortLabel(one)) \(snapshot.reading(one).text)")
+    default: OneView(snapshot: snapshot, tracked: one)
+    }
+  }
+
+  private func hint(_ text: String) -> some View {
+    Text(text)
+      .font(.system(size: 13))
+      .foregroundStyle(.secondary)
+      .minimumScaleFactor(0.5)
   }
 }
 

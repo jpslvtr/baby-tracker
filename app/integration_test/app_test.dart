@@ -1,6 +1,7 @@
 // Runs the whole app against the local Firebase emulators. See README.md.
 import 'package:burp_log/main.dart' as app;
 import 'package:burp_log/services/emulator_sign_in.dart';
+import 'package:burp_log/widgets/common.dart';
 import 'package:burp_log/widgets/controls.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -113,6 +114,10 @@ void main() {
       await pick(option);
     }
 
+    final brandField = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(TextField),
+    );
     Finder settingRow(String label) => find.widgetWithText(SettingRow, label);
     bool isOn(String label) => tester
         .widget<Switch>(
@@ -173,7 +178,14 @@ void main() {
     await tap(settingRow('Solids'));
     await tap(settingRow('Pumping'));
     await tap(settingRow('Vitamin D'));
-    await typeSetting('Formula Brands', 'Brand A, Brand B');
+    await tap(settingRow('Formula Brands'));
+    for (final brand in ['Brand A', 'Brand B']) {
+      await tester.enterText(brandField, brand);
+      await tap(find.byTooltip('Add brand'));
+    }
+    await tap(option('Similac'));
+    await tapText('Done');
+    await waitFor(find.text('Brand A, Brand B, Similac'));
     await tap(settingRow('Next Feed Times'));
     await pick('Every 3 hours');
     await tap(settingRow('Day Starts'));
@@ -330,6 +342,7 @@ void main() {
       'Pump',
       'Sleep',
       'Solids',
+      'Vitamin D',
     ]) {
       await tap(find.widgetWithText(CheckRow, label));
     }
@@ -350,9 +363,36 @@ void main() {
     expect(isOn('Pumping'), isFalse);
     expect((await settings())['pumping'], 'archived');
     expect(settingRow('Next Pump Times'), findsNothing);
-    await typeSetting('Formula Brands', 'Brand B');
-    expect((await settings())['brands'], ['Brand B']);
+    await tap(settingRow('Formula Brands'));
+    await tap(option('Brand A'));
+    // A brand already listed is picked, not added twice.
+    await tester.enterText(brandField, 'similac');
+    await tapText('Done');
+    expect((await settings())['brands'], ['Brand B', 'Similac']);
     expect((await settings())['pastBrands'], ['Brand A']);
+
+    // With everything off, nothing is left to time or add.
+    const features = [
+      'Diapers',
+      'Breast Milk Bottles',
+      'Formula Bottles',
+      'Sleep',
+      'Solids',
+      'Vitamin D',
+    ];
+    for (final feature in features) {
+      await tap(settingRow(feature));
+    }
+    await tap(find.byType(BackButton));
+    await tapText('Add Entry');
+    await waitFor(find.textContaining('Nothing is turned on'));
+    expect(find.text('LAST PEE'), findsNothing);
+    expect(find.text('New Entry'), findsNothing);
+    expect(find.byType(EverySecond), findsNothing);
+    await tap(find.byIcon(Icons.settings));
+    for (final feature in features) {
+      await tap(settingRow(feature));
+    }
 
     // A change from another phone shows here without reopening the page.
     await db.doc('families/$familyId').set({

@@ -40,6 +40,8 @@ beforeEach(async () => {
         await setDoc(doc(db, 'families/f1/entries/e1'), { type: 'Diaper' });
         await setDoc(doc(db, 'invites/GOODCODE'), { familyId: 'f1', createdBy: 'ann', expiresAt: daysFromNow(1) });
         await setDoc(doc(db, 'invites/OLDCODE1'), { familyId: 'f1', createdBy: 'ann', expiresAt: daysFromNow(-1) });
+        await setDoc(doc(db, 'invites/WEBSITE1'), { website: true, createdBy: 'owner', expiresAt: daysFromNow(1) });
+        await setDoc(doc(db, 'invites/WEBSITE0'), { website: true, createdBy: 'owner', expiresAt: daysFromNow(-1) });
         await setDoc(doc(db, 'invites/OTHERFAM'), { familyId: 'f2', createdBy: 'zed', expiresAt: daysFromNow(1) });
     });
 });
@@ -65,6 +67,50 @@ test('nobody else can touch the website data', async () => {
         await assertFails(getDoc(doc(db, 'meta/lastChange')));
         await assertFails(setDoc(doc(db, 'entries/x'), {}));
     }
+});
+
+test('a current website invite lets one person use the website data', async () => {
+    const db = signedIn('bob');
+    const guest = doc(db, 'guests/bob');
+    for (const code of ['WEBSITE0', 'GOODCODE', 'NOSUCHXX']) await assertFails(setDoc(guest, { joinCode: code }));
+    await assertFails(setDoc(guest, {}));
+    await assertFails(setDoc(doc(db, 'guests/zed'), { joinCode: 'WEBSITE1' }));
+    await assertFails(getDocs(collection(db, 'entries')));
+    await assertSucceeds(setDoc(guest, { joinCode: 'WEBSITE1' }));
+    await assertSucceeds(setDoc(guest, { joinCode: 'WEBSITE1' }));
+    await assertSucceeds(getDocs(collection(db, 'entries')));
+    await assertSucceeds(setDoc(doc(db, 'entries/new'), { type: 'Pump' }));
+    await assertFails(getDoc(doc(db, 'families/f1')));
+    await assertFails(getDocs(collection(db, 'guests')));
+    await assertSucceeds(deleteDoc(guest));
+    await assertFails(getDocs(collection(db, 'entries')));
+});
+
+test('a website invite does not open other families', async () => {
+    await assertFails(join(signedIn('bob'), 'bob', 'WEBSITE1'));
+});
+
+test('only people with website access can invite others to it', async () => {
+    const invite = (createdBy, days) => ({ website: true, createdBy, expiresAt: daysFromNow(days) });
+    await assertSucceeds(setDoc(doc(owner(), 'invites/NEWCODE1'), invite('owner', 7)));
+    await assertFails(setDoc(doc(owner(), 'invites/NEWCODE2'), invite('owner', 30)));
+    const ann = signedIn('ann');
+    await assertFails(setDoc(doc(ann, 'invites/NEWCODE3'), invite('ann', 7)));
+    await assertFails(setDoc(doc(ann, 'invites/NEWCODE4'), { ...invite('ann', 7), familyId: 'f1' }));
+    await assertFails(setDoc(doc(ann, 'invites/GOODCODE'), { website: true }, { merge: true }));
+});
+
+test('without app sign-ups, only listed accounts have access', async () => {
+    const strict = await initializeTestEnvironment({
+        projectId: 'demo-burp-log-strict',
+        firestore: { rules: firestoreRules(['owner@example.com'], false) },
+    });
+    const listed = strict.authenticatedContext('owner', { email: 'owner@example.com', email_verified: true }).firestore();
+    const other = strict.authenticatedContext('bob').firestore();
+    await assertSucceeds(getDocs(collection(listed, 'entries')));
+    await assertFails(getDocs(collection(other, 'entries')));
+    await assertFails(setDoc(doc(other, 'guests/bob'), { joinCode: 'WEBSITE1' }));
+    await strict.cleanup();
 });
 
 test('anyone signed in can start a family of their own', async () => {

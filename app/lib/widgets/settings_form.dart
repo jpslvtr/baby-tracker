@@ -3,6 +3,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../models/family_settings.dart';
 import '../services/family_clock.dart';
+import 'brand_sheet.dart';
 import 'common.dart';
 import 'controls.dart';
 
@@ -38,16 +39,17 @@ class SettingsForm extends StatefulWidget {
 
 class SettingsFormState extends State<SettingsForm> {
   final _name = TextEditingController();
-  final _brands = TextEditingController();
   CalendarDay? _birthDate;
   String? _zone;
   VolumeUnit _unit = VolumeUnit.oz;
+  FeatureState _diapers = FeatureState.on;
   FeatureState _breastMilk = FeatureState.on;
   FeatureState _formula = FeatureState.on;
   FeatureState _sleep = FeatureState.on;
   late FeatureState _solids = _off;
   late FeatureState _pumping = _off;
   late FeatureState _vitaminD = _off;
+  List<String> _brands = const [];
   int _dayStart = 7;
   int _nightStart = 19;
   double? _nextFeed;
@@ -82,53 +84,47 @@ class SettingsFormState extends State<SettingsForm> {
     _birthDate = saved.birthDate;
     _zone = saved.timeZone;
     _unit = saved.unit;
+    _diapers = saved.diapers;
     _breastMilk = saved.breastMilk;
     _formula = saved.formula;
     _solids = saved.solids;
     _sleep = saved.sleep;
     _pumping = saved.pumping;
     _vitaminD = saved.vitaminD;
+    _brands = saved.brands;
     _dayStart = saved.dayStartHour;
     _nightStart = saved.nightStartHour;
     _nextFeed = saved.nextFeedHours;
     _nextPump = saved.nextPumpHours;
-    if (_isTyping) return;
-    _name.text = saved.babyName;
-    _brands.text = saved.brands.join(', ');
+    if (!_isTyping) _name.text = saved.babyName;
   }
 
   @override
   void dispose() {
     _name.dispose();
-    _brands.dispose();
     super.dispose();
   }
 
-  static List<String> _splitBrands(String text) => {
-    for (final brand in text.split(','))
-      if (brand.trim().isNotEmpty && brand.trim() != 'Other') brand.trim(),
-  }.toList();
-
   FamilySettings _settings(CalendarDay birthDate, String zone) {
-    final brands = _splitBrands(_brands.text);
     final saved = widget.saved;
     return FamilySettings(
       babyName: _name.text.trim(),
       birthDate: birthDate,
       timeZone: zone,
       unit: _unit,
+      diapers: _diapers,
       breastMilk: _breastMilk,
       formula: _formula,
       solids: _solids,
       sleep: _sleep,
       pumping: _pumping,
       vitaminD: _vitaminD,
-      brands: brands,
+      brands: _brands,
       // Old bottles keep their brand after it leaves the list.
       pastBrands: {
         ...?saved?.pastBrands,
         ...?saved?.brands,
-      }.difference(brands.toSet()).toList(),
+      }.difference(_brands.toSet()).toList(),
       dayStartHour: _dayStart,
       nightStartHour: _nightStart,
       nextFeedHours: _nextFeed,
@@ -204,6 +200,7 @@ class SettingsFormState extends State<SettingsForm> {
             ? 'Turning something off keeps its past entries.'
             : null,
         rows: [
+          _feature('Diapers', _diapers, (v) => _diapers = v),
           _feature('Breast Milk Bottles', _breastMilk, (v) => _breastMilk = v),
           _feature('Formula Bottles', _formula, (v) => _formula = v),
           _feature('Sleep', _sleep, (v) => _sleep = v),
@@ -215,7 +212,9 @@ class SettingsFormState extends State<SettingsForm> {
       if (_breastMilk.isAddable || _formula.isAddable || _pumping.isAddable)
         Section.rows(
           title: 'Feeding',
-          note: _formula.isAddable ? 'Separate brands with commas.' : null,
+          note: _brands.length > 1 && _formula.isAddable
+              ? 'New bottles start with ${_brands.first}.'
+              : null,
           rows: [
             SettingRow(
               'Units',
@@ -227,7 +226,17 @@ class SettingsFormState extends State<SettingsForm> {
                 onChanged: (unit) => _change(() => _unit = unit),
               ),
             ),
-            if (_formula.isAddable) _textRow('Formula Brands', _brands),
+            if (_formula.isAddable)
+              SettingRow.picker(
+                'Formula Brands',
+                value: _brands.isEmpty ? 'Choose' : _brands.join(', '),
+                onTap: () => pickBrands(
+                  context,
+                  picked: _brands,
+                  past: widget.saved?.pastBrands ?? const [],
+                  onChanged: (brands) => _change(() => _brands = brands),
+                ),
+              ),
             if (_breastMilk.isAddable || _formula.isAddable)
               SettingRow.choice<double?>(
                 context,

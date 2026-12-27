@@ -1,11 +1,13 @@
 import 'dart:convert';
 
 import 'package:burp_log/models/entry.dart';
+import 'package:burp_log/models/entry_filter.dart';
 import 'package:burp_log/models/family_settings.dart';
 import 'package:burp_log/services/export.dart';
 import 'package:burp_log/services/family_clock.dart';
 import 'package:burp_log/services/stats.dart';
 import 'package:burp_log/services/tracked.dart';
+import 'package:burp_log/widgets/entry_form.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest_10y.dart' as zones;
 
@@ -76,6 +78,26 @@ void main() {
     );
   });
 
+  test('turning everything off leaves nothing to add or time', () {
+    final stored = {
+      ...settings.toMap(),
+      for (final feature in [
+        'diapers', 'breastMilk', 'formula', 'solids', 'sleep', 'pumping',
+        'vitaminD', //
+      ])
+        feature: 'archived',
+    };
+    final off = FamilySettings.tryParse(stored)!;
+    expect(EntryKind.addable(off), isEmpty);
+    expect(Tracked.offeredFor(off), isEmpty);
+    expect(EntryFilter.pee.isOffered(off), isTrue);
+  });
+
+  test('families saved before diapers could be turned off keep them on', () {
+    final stored = settings.toMap()..remove('diapers');
+    expect(FamilySettings.tryParse(stored)!.diapers, FeatureState.on);
+  });
+
   test('the title names the baby', () {
     String titleFor(String name) => FamilySettings(
       babyName: name,
@@ -112,15 +134,18 @@ void main() {
 
   test('an export lists each entry with its own fields', () {
     final json = jsonDecode(
-      entriesToJson([
-        BottleEntry(
-          start: DateTime.utc(2026, 6, 1, 9),
-          kind: MilkKind.formula,
-          volume: const Volume(4, VolumeUnit.oz),
-          notes: 'half "asleep"',
-        ),
-        SleepEntry(start: DateTime.utc(2026, 6, 1, 8)),
-      ]),
+      exportJson(
+        [
+          BottleEntry(
+            start: DateTime.utc(2026, 6, 1, 9),
+            kind: MilkKind.formula,
+            volume: const Volume(4, VolumeUnit.oz),
+            notes: 'half "asleep"',
+          ),
+          SleepEntry(start: DateTime.utc(2026, 6, 1, 8)),
+        ],
+        [CalendarDay(2026, 6, 1)],
+      ),
     );
     expect(json, [
       {
@@ -137,6 +162,7 @@ void main() {
         'endTime': null,
         'notes': '',
       },
+      {'type': 'Vitamin D', 'date': '2026-06-01'},
     ]);
   });
 

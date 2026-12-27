@@ -46,19 +46,22 @@ struct ChooseTracked: WidgetConfigurationIntent {
     }
   }
 
-  func one(from offered: [Tracked]) -> Tracked {
+  /// Nil when nothing is turned on.
+  func one(from offered: [Tracked]) -> Tracked? {
     offered.first { $0.choiceLabel == choice } ?? .usualOne(of: offered)
   }
 
   /// What the first `count` places show. Leaves out any set to nothing, and any
-  /// this family does not track: iOS can pick the defaults before sign-in.
+  /// this family does not track: iOS can pick the defaults before sign-in, or
+  /// while everything is turned off. If that leaves none, shows the usual ones.
   func several(_ count: Int, from offered: [Tracked]) -> [Tracked] {
     let usual = Tracked.usualSeveral(of: offered)
-    return [first, second, third, fourth, fifth, sixth].prefix(count).enumerated().compactMap {
+    let shown = [first, second, third, fourth, fifth, sixth].prefix(count).enumerated().compactMap {
       place, picked in
       guard let picked else { return usual.indices.contains(place) ? usual[place] : nil }
       return offered.first { $0.choiceLabel == picked }
     }
+    return shown.isEmpty ? Array(usual.prefix(count)) : shown
   }
 }
 
@@ -83,19 +86,20 @@ extension Tracked {
     }
   }
 
-  fileprivate static func usualOne(of offered: [Tracked]) -> Tracked {
-    offered.contains(.bottle) ? .bottle : .diaper
+  fileprivate static func usualOne(of offered: [Tracked]) -> Tracked? {
+    offered.contains(.bottle) ? .bottle : offered.first
   }
 
-  /// The timers at the top of the app.
+  /// The timers at the top of the app, or whatever else is turned on.
   fileprivate static func usualSeveral(of offered: [Tracked]) -> [Tracked] {
-    offered.filter { [.sleep, .pee, .poo, .bottle, .solids, .pump].contains($0) }
+    let timers = offered.filter { [.sleep, .pee, .poo, .bottle, .solids, .pump].contains($0) }
+    return timers.isEmpty ? offered : timers
   }
 }
 
 struct OneOption: DynamicOptionsProvider {
   func results() -> [String] { offeredNow.map(\.choiceLabel) }
-  func defaultResult() -> String? { Tracked.usualOne(of: offeredNow).choiceLabel }
+  func defaultResult() -> String? { Tracked.usualOne(of: offeredNow)?.choiceLabel }
 }
 
 /// Each place starts with a different timer, which takes a type of its own.

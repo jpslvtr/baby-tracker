@@ -22,7 +22,7 @@ enum EntryKind {
   bool get hasVolume => this == breastMilk || this == formula || this == pump;
 
   static List<EntryKind> addable(FamilySettings settings) => [
-    diaper,
+    if (settings.diapers.isAddable) diaper,
     if (settings.breastMilk.isAddable) breastMilk,
     if (settings.formula.isAddable) formula,
     if (settings.pumping.isAddable) pump,

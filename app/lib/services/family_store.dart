@@ -33,7 +33,7 @@ class Family {
       vitaminD = db.collection('families/$familyId/vitaminD'),
       _marker = db.doc('families/$familyId/meta/lastChange');
 
-  /// Null for the website's family, whose access is set outside the app.
+  /// Null for the website's family.
   final String? id;
 
   /// Where its data starts. Empty for the website's family.
@@ -43,7 +43,8 @@ class Family {
   final DocumentReference<Map<String, dynamic>> _settings;
   final DocumentReference<Map<String, dynamic>> _marker;
 
-  bool get canInvite => id != null;
+  /// Its accounts are listed outside the app, and others can join by code.
+  bool get isWebsite => id == null;
 }
 
 class FamilyStore {
@@ -63,6 +64,10 @@ class FamilyStore {
   DocumentReference<Map<String, dynamic>> _userDoc(User user) =>
       _db.doc('users/${user.uid}');
 
+  /// Exists for people who joined the website's family with a code.
+  DocumentReference<Map<String, dynamic>> _guestDoc(User user) =>
+      _db.doc('guests/${user.uid}');
+
   /// Null when this person has not created or joined a family yet.
   Future<Family?> familyOf(User user) async {
     // Asked together, to wait for the server once.
@@ -75,7 +80,7 @@ class FamilyStore {
     return usesWebsite ? Family.website(_db) : null;
   }
 
-  /// True only for the website's listed accounts.
+  /// True only for the website's listed accounts and the people they invite.
   Future<bool> _canReadWebsite() async {
     try {
       await _db.doc('meta/lastChange').get();
@@ -123,7 +128,7 @@ class FamilyStore {
   Future<String> createInvite(User user, Family family) async {
     final code = _randomCode(8);
     await _db.doc('invites/$code').set({
-      'familyId': family.id,
+      if (family.isWebsite) 'website': true else 'familyId': family.id,
       'createdBy': user.uid,
       'expiresAt': Timestamp.fromDate(DateTime.now().add(_inviteLifetime)),
     });
@@ -137,15 +142,24 @@ class FamilyStore {
     final code = typedCode.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
     if (code.length != 8) throw invalid;
 
-    final familyId = (await _db.doc('invites/$code').get()).data()?['familyId'];
-    if (familyId is! String) throw invalid;
-    final family = Family.shared(_db, familyId);
-    final batch = _db.batch()
-      ..update(family._settings, {
-        'memberIds': FieldValue.arrayUnion([user.uid]),
-        'joinCode': code,
-      })
-      ..set(_userDoc(user), {'familyId': familyId});
+    final invite = (await _db.doc('invites/$code').get()).data();
+    final familyId = invite?['familyId'];
+    final batch = _db.batch();
+    final Family family;
+    if (invite?['website'] == true) {
+      family = Family.website(_db);
+      batch.set(_guestDoc(user), {'joinCode': code});
+    } else if (familyId is String) {
+      family = Family.shared(_db, familyId);
+      batch
+        ..update(family._settings, {
+          'memberIds': FieldValue.arrayUnion([user.uid]),
+          'joinCode': code,
+        })
+        ..set(_userDoc(user), {'familyId': familyId});
+    } else {
+      throw invalid;
+    }
     try {
       await batch.commit();
     } on FirebaseException catch (error) {
@@ -159,7 +173,7 @@ class FamilyStore {
 
   /// Removes this person. The last member to leave deletes the family's data.
   Future<void> leaveFamily(User user, Family family) async {
-    if (family.id == null) return;
+    if (family.isWebsite) return _stopBeingGuest(user);
     final members = (await family._settings.get(
       const GetOptions(source: Source.server),
     )).data()?['memberIds'];
@@ -180,6 +194,15 @@ class FamilyStore {
       });
     }
     await leave.commit();
+  }
+
+  Future<void> _stopBeingGuest(User user) async {
+    try {
+      await _guestDoc(user).delete();
+    } on FirebaseException catch (error) {
+      // Without app sign-ups there are no guests, and the rules refuse this.
+      if (error.code != 'permission-denied') rethrow;
+    }
   }
 
   Future<void> _deleteAll(Query<Map<String, dynamic>> query) async {
@@ -249,20 +272,40 @@ class FamilyStore {
       .snapshots()
       .map(_parse);
 
-  Stream<Set<CalendarDay>> watchVitaminD(
+  static Query<Map<String, dynamic>> _vitaminDBetween(
     Family family,
     CalendarDay from,
     CalendarDay to,
   ) => family.vitaminD
       .where(FieldPath.documentId, isGreaterThanOrEqualTo: '$from')
-      .where(FieldPath.documentId, isLessThanOrEqualTo: '$to')
-      .snapshots()
-      .map(
-        (snapshot) => {
-          for (final doc in snapshot.docs)
-            if (doc.data()['given'] == true) ?CalendarDay.tryParse(doc.id),
-        },
-      );
+      .where(FieldPath.documentId, isLessThanOrEqualTo: '$to');
+
+  static Set<CalendarDay> _parseDays(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) => {
+    for (final doc in snapshot.docs)
+      if (doc.data()['given'] == true) ?CalendarDay.tryParse(doc.id),
+  };
+
+  /// The days it was given, counting both [from] and [to].
+  Stream<Set<CalendarDay>> watchVitaminD(
+    Family family,
+    CalendarDay from,
+    CalendarDay to,
+  ) => _vitaminDBetween(family, from, to).snapshots().map(_parseDays);
+
+  /// Fails while offline, like [allBetween].
+  Future<Set<CalendarDay>> allVitaminD(
+    Family family,
+    CalendarDay from,
+    CalendarDay to,
+  ) async => _parseDays(
+    await _vitaminDBetween(
+      family,
+      from,
+      to,
+    ).get(const GetOptions(source: Source.server)),
+  );
 
   Future<void> setVitaminD(Family family, CalendarDay day, bool given) =>
       _write(

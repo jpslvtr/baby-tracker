@@ -37,6 +37,7 @@ class _ExportPageState extends State<ExportPage> {
       if (type.isOffered(widget.ready.settings)) type,
   ];
   late final _picked = {..._offered};
+  late bool _withVitaminD = widget.ready.settings.vitaminD.isVisible;
   String? _problem;
   bool _exporting = false;
 
@@ -47,7 +48,7 @@ class _ExportPageState extends State<ExportPage> {
       _picked.any((type) => type.matches(entry));
 
   Future<void> _export() async {
-    if (_picked.isEmpty) {
+    if (_picked.isEmpty && !_withVitaminD) {
       return setState(() => _problem = 'Please select at least one type');
     }
     setState(() {
@@ -57,17 +58,28 @@ class _ExportPageState extends State<ExportPage> {
     final Ready(:family, :clock) = widget.ready;
     final store = context.read<AppState>().store;
     await attempt(context, () async {
-      final entries = await store.allBetween(
-        family,
-        clock.instantAt(_from),
-        clock.instantAt(_to.addDays(1)),
-      );
+      final (entries, vitaminDDays) = await (
+        _picked.isEmpty
+            ? Future.value(const <Entry>[])
+            : store.allBetween(
+                family,
+                clock.instantAt(_from),
+                clock.instantAt(_to.addDays(1)),
+              ),
+        _withVitaminD
+            ? store.allVitaminD(family, _from, _to)
+            : Future.value(const <CalendarDay>{}),
+      ).wait;
       final picked = entries.where(_isPicked).toList();
       if (!mounted) return;
-      if (picked.isEmpty) {
+      if (picked.isEmpty && vitaminDDays.isEmpty) {
         return setState(() => _problem = 'No entries match these filters.');
       }
-      await shareAsJson(picked, fileName: 'burp-log-$_from-to-$_to.json');
+      final newestFirst = vitaminDDays.toList()..sort((a, b) => b.compareTo(a));
+      await shareJson(
+        exportJson(picked, newestFirst),
+        fileName: 'burp-log-$_from-to-$_to.json',
+      );
     }, failure: 'Could not export. Check your connection and try again.');
     if (mounted) setState(() => _exporting = false);
   }
@@ -103,6 +115,12 @@ class _ExportPageState extends State<ExportPage> {
                   onChanged: (on) => setState(
                     () => on ? _picked.add(type) : _picked.remove(type),
                   ),
+                ),
+              if (widget.ready.settings.vitaminD.isVisible)
+                CheckRow(
+                  'Vitamin D',
+                  value: _withVitaminD,
+                  onChanged: (on) => setState(() => _withVitaminD = on),
                 ),
               const SizedBox(height: 18),
               AppButton(

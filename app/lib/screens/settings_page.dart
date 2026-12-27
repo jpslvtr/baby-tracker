@@ -157,11 +157,10 @@ class SettingsPage extends StatelessWidget {
                   note:
                       'Signed in as ${stage.user.email ?? 'a private account'}',
                   rows: [
-                    if (stage.family.canInvite)
-                      SettingRow(
-                        'Invite a family member',
-                        onTap: () => _invite(context, stage),
-                      ),
+                    SettingRow(
+                      'Invite a family member',
+                      onTap: () => _invite(context, stage),
+                    ),
                     SettingRow(
                       'Export entries',
                       onTap: () => Navigator.push(
@@ -172,7 +171,7 @@ class SettingsPage extends StatelessWidget {
                       ),
                     ),
                     SettingRow('Sign out', onTap: state.auth.signOut),
-                    if (stage.family.canInvite)
+                    if (!stage.family.isWebsite)
                       SettingRow(
                         'Leave this family',
                         onTap: () => _leave(context, stage),

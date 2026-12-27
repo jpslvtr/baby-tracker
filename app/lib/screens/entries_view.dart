@@ -240,7 +240,8 @@ class _Summary extends StatelessWidget {
             EntryFilter.solids,
           }))
         StatGroup('Feeds', feeds),
-      if (showing({EntryFilter.diapers, EntryFilter.pee, EntryFilter.poo}))
+      if (showing({EntryFilter.diapers, EntryFilter.pee, EntryFilter.poo}) &&
+          settings.diapers.showsStat(totals.diapers))
         StatGroup('Diapers', diaperLines(totals)),
       if (showing({EntryFilter.pump}) &&
           settings.pumping.showsStat(totals.pumps))

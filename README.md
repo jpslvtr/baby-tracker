@@ -158,7 +158,7 @@ These show three projected times after the last bottle or pump, using the interv
 
 The `app` folder has an iPhone app, written in Flutter, with the same tracking. It works in two ways:
 
-- The accounts on your list see the website's entries. Changes show up on both. The app asks for its settings the first time, since it cannot read `tracker.config.json`.
+- The accounts on your list, and anyone they invite in the app, see the website's entries. Changes show up on both. The app asks for its settings the first time, since it cannot read `tracker.config.json`.
 - Anyone else can start their own family in the app and invite others with a code. Families cannot see each other or the website's data. This is off by default. Turn it on with setup option `5`, then run `npm run deploy:firestore`.
 
 It also has widgets, on iOS 17 and later, that show the time since anything you track. To choose what one shows, touch and hold it and tap Edit Widget. On the Lock Screen, tap it while customizing.
@@ -168,9 +168,9 @@ It also has widgets, on iOS 17 and later, that show the time since anything you 
 
 Widgets update when the app does, and check for other people's entries about every 30 minutes.
 
-The app's Data tab has two views. Week scrolls through every day since birth, and Entries has the filters, totals and list. Settings has the day each week starts on, which applies to that phone only, and Export entries, which saves or sends a JSON file. The export leaves out Vitamin D.
+The app's Data tab has two views. Week scrolls through every day since birth, and Entries has the filters, totals and list. Settings has the day each week starts on, which applies to that phone only, and Export entries, which saves or sends a JSON file.
 
-In the app, each feature is on or off. Turning one off hides it from the Add tab and keeps past entries, like `archived` on the website.
+In the app, each feature is on or off, diapers included. Turning one off hides it from the Add tab and keeps past entries, like `archived` on the website.
 
 To build your own copy you need a Mac with Xcode, [Flutter](https://docs.flutter.dev/get-started) and an Apple Developer account:
 
@@ -200,7 +200,8 @@ The data lives in your Firestore database:
 - `vitaminD`: one document per day
 - `meta/lastChange`: updated on every change so other phones know to refresh
 - `meta/settings`: the iOS app's settings for your family
-- `families`, `users` and `invites`: other families in the iOS app, if you allow them
+- `families` and `users`: other families in the iOS app, if you allow them
+- `invites` and `guests`: invite codes, and the people who joined your family with one. To remove someone, delete their document in `guests`. Its name is their user ID, which Firebase lists under Authentication. Delete any codes in `invites` too, since each works for 7 days.
 
 Your settings live in `tracker.config.json`, `firestore.rules` and `.firebaserc`. All three are gitignored.
 

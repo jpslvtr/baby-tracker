@@ -28,9 +28,7 @@ enum Tracked {
 
   static List<Tracked> offeredFor(FamilySettings settings) => [
     if (settings.sleep.isAddable) ...[sleep, sleepToday],
-    diaper,
-    pee,
-    poo,
+    if (settings.diapers.isAddable) ...[diaper, pee, poo],
     if (settings.anyBottleAddable) bottle,
     if (settings.breastMilk.isAddable && settings.formula.isAddable) ...[
       breastMilk,

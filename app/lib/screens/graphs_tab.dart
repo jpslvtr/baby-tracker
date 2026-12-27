@@ -49,7 +49,7 @@ enum _Series {
     milk => settings.anyBottleVisible,
     pumped => settings.pumping.isVisible,
     sleep => settings.sleep.isVisible,
-    _ => true,
+    pee || poo || mixed || diapers => settings.diapers.isVisible,
   };
 
   double valueOf(Totals totals, Duration sleepTime) => switch (this) {
