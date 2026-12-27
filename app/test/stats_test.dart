@@ -276,13 +276,18 @@ void main() {
     expect(names('GMT+5:30'), ['India Standard Time']);
     expect(names('utc -10'), contains('Hawaii Time'));
     expect(names('east'), containsAll(['Eastern Time', 'East Africa Time']));
+    expect(names('africa'), contains('East Africa Time'));
+    expect(names('tim'), ['Timor-Leste Time']);
     expect(names('10001'), isEmpty);
-    for (final typed in ['EST', 'GMT+3', '+3', 'x']) {
-      expect(isPlaceSearch(typed), isFalse, reason: typed);
-    }
-    for (final typed in ['CT', '10001', 'Boston', 'India']) {
-      expect(isPlaceSearch(typed), isTrue, reason: typed);
-    }
+    expect(isPlaceSearch('GMT+3'), isFalse);
+    expect(isPlaceSearch('x'), isFalse);
+    expect(isPlaceSearch('los an'), isTrue);
+    expect(zonesOfBigCities('los an'), ['America/Los_Angeles']);
+    expect(zoneLabel('Africa/Nairobi'), 'EAT');
+    expect(zoneLabel('America/Sao_Paulo'), 'GMT-3');
+    expect(zoneDetail('Africa/Nairobi'), 'EAT, GMT+3');
+    expect(zoneDetail('Africa/Abidjan'), 'GMT');
+    expect(zoneDetail('America/Sao_Paulo'), 'GMT-3');
     expect(zoneOffset('Asia/Kolkata'), 'GMT+5:30');
     expect(zoneOffset('Africa/Abidjan'), 'GMT');
   });

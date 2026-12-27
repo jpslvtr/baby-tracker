@@ -170,7 +170,7 @@ Widgets update when the app does, and check for other people's entries about eve
 
 The app's Data tab has two views. Week scrolls through every day since birth, and Entries has the filters, totals and list. Settings has the day each week starts on, which applies to that phone only, and Export entries, which saves or sends a JSON file.
 
-The time zone button in the app searches by city, state, country, zip code, abbreviation or GMT offset, and changes the times on that phone only. The zone names are built in. `node tools/zone-names.mjs` updates them.
+The time zone button in the app searches by city, state, country, zip code, abbreviation or GMT offset, and matches as you type. Each result shows its zone and the time there now. Picking one changes the times on that phone only. The zone names are built in. `node tools/zone-names.mjs` updates them.
 
 In the app, each feature is on or off, diapers included. Turning one off hides it from the Add tab and keeps past entries, like `archived` on the website.
 
