@@ -284,11 +284,13 @@ class OptionRow extends StatelessWidget {
     super.key,
     required this.isPicked,
     required this.onTap,
+    this.onDelete,
   });
 
   final String label;
   final bool isPicked;
   final VoidCallback onTap;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -311,6 +313,16 @@ class OptionRow extends StatelessWidget {
               ),
             ),
             if (isPicked) const Icon(Icons.check, size: 20),
+            if (onDelete != null)
+              IconButton(
+                tooltip: 'Delete $label',
+                icon: Icon(
+                  Icons.clear,
+                  size: 18,
+                  color: context.colors.faintText,
+                ),
+                onPressed: onDelete,
+              ),
           ],
         ),
       ),

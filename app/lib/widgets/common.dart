@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -19,17 +20,22 @@ Future<bool> attempt(
   Future<void> Function() action, {
   String failure = 'Something went wrong. Please try again.',
 }) async {
+  // The screen that started this may be gone by the time it fails.
+  final messenger = ScaffoldMessenger.of(context);
+  void show(String message) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
   try {
     await action();
     return true;
   } on SignInCancelled {
     return false;
   } on UserFacingError catch (error) {
-    if (context.mounted) showMessage(context, error.message);
+    show(error.message);
     return false;
   } catch (error) {
     debugPrint('$failure $error');
-    if (context.mounted) showMessage(context, failure);
+    show(failure);
     return false;
   }
 }
@@ -118,9 +124,10 @@ Future<DateTime?> _pick(
   DateTime initial,
   DateTime? minimum,
   DateTime maximum,
-) {
+) async {
   var selected = initial;
-  return showModalBottomSheet<DateTime>(
+  var hasMoved = false;
+  final picked = await showModalBottomSheet<DateTime>(
     context: context,
     sheetAnimationStyle: quickSheet,
     builder: (context) => SafeArea(
@@ -140,12 +147,20 @@ Future<DateTime?> _pick(
               data: CupertinoThemeData(
                 brightness: Theme.of(context).brightness,
               ),
-              child: CupertinoDatePicker(
-                mode: mode,
-                initialDateTime: initial,
-                minimumDate: minimum,
-                maximumDate: maximum,
-                onDateTimeChanged: (value) => selected = value,
+              child: Localizations.override(
+                context: context,
+                // Nothing after today can be picked.
+                delegates: [_DayNamesDelegate(maximum)],
+                child: CupertinoDatePicker(
+                  mode: mode,
+                  initialDateTime: initial,
+                  minimumDate: minimum,
+                  maximumDate: maximum,
+                  onDateTimeChanged: (value) {
+                    selected = value;
+                    hasMoved = true;
+                  },
+                ),
               ),
             ),
           ),
@@ -153,6 +168,8 @@ Future<DateTime?> _pick(
       ),
     ),
   );
+  // Tapping outside keeps a change, as in other lists that close by a tap.
+  return picked ?? (hasMoved ? selected : null);
 }
 
 /// Picks a past moment, shown and read in the family's time zone.
@@ -251,6 +268,37 @@ class DateRangeFields extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// Names today in the family's zone, which the phone may not share.
+class _DayNames extends DefaultCupertinoLocalizations {
+  const _DayNames(this.today);
+
+  final DateTime today;
+
+  @override
+  String datePickerMediumDate(DateTime date) => DateUtils.isSameDay(date, today)
+      ? super.todayLabel
+      : super.datePickerMediumDate(date);
+
+  @override
+  String get todayLabel => datePickerMediumDate(DateTime.now());
+}
+
+class _DayNamesDelegate extends LocalizationsDelegate<CupertinoLocalizations> {
+  const _DayNamesDelegate(this.today);
+
+  final DateTime today;
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<CupertinoLocalizations> load(Locale locale) =>
+      SynchronousFuture(_DayNames(today));
+
+  @override
+  bool shouldReload(_DayNamesDelegate old) => old.today != today;
 }
 
 /// Rebuilds every second, for running timers.

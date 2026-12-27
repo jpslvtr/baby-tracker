@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../models/entry.dart';
 import '../models/family_settings.dart';
+import '../services/family_clock.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'controls.dart';
@@ -43,6 +44,10 @@ enum EntryKind {
 
 const _otherBrand = 'Other';
 
+const _largestUsualOz = 16;
+const _longestUsualSleep = Duration(hours: 16);
+const _longestUsualOpenSleep = Duration(hours: 12);
+
 /// Adds an entry of [kind], or edits [existing].
 class EntryForm extends StatefulWidget {
   const EntryForm({
@@ -67,14 +72,14 @@ class EntryForm extends StatefulWidget {
 class _EntryFormState extends State<EntryForm> {
   FamilySettings get _settings => widget.ready.settings;
 
-  /// A new sleep starts blank, so a guess is never logged by accident.
-  late DateTime? _start =
-      widget.existing?.start ??
-      (widget.kind == EntryKind.sleep ? null : DateTime.now());
+  /// Null until picked. A new entry then starts at the moment it is added,
+  /// except a sleep, so that a guess is never logged by accident.
+  late DateTime? _start = widget.existing?.start;
 
-  /// Editing a sleep in progress offers now as its end.
+  bool get _startsNow => _start == null && widget.kind != EntryKind.sleep;
+
   late DateTime? _end = switch (widget.existing) {
-    SleepEntry(:final end) => end ?? DateTime.now(),
+    SleepEntry(:final end) => end,
     _ => null,
   };
   String? _problem;
@@ -113,17 +118,20 @@ class _EntryFormState extends State<EntryForm> {
   /// still read a brand from their notes that this app does not know.
   String? get _brandToStore {
     final existing = widget.existing;
-    final hadNoBrand = existing is BottleEntry && existing.brand == null;
-    return hadNoBrand && _brand == _otherBrand ? null : _brand;
+    final isUnknown =
+        existing is BottleEntry &&
+        existing.brand == null &&
+        !_isBrand(_firstNoteLine);
+    return isUnknown && _brand == _otherBrand ? null : _brand;
   }
 
   String _notesWithoutBrand() {
     final notes = widget.existing?.notes ?? '';
-    if (widget.kind != EntryKind.formula ||
-        !(_isBrand(_firstNoteLine) || _firstNoteLine == _brand)) {
-      return notes;
-    }
-    return notes.split('\n').skip(1).join('\n');
+    final namesBrand =
+        widget.kind == EntryKind.formula &&
+        _brand != _otherBrand &&
+        _firstNoteLine == _brand;
+    return namesBrand ? notes.split('\n').skip(1).join('\n') : notes;
   }
 
   @override
@@ -149,9 +157,28 @@ class _EntryFormState extends State<EntryForm> {
     });
   }
 
-  void _submit() {
+  /// Applies a change and hides a message about the old values.
+  void _change(VoidCallback change) => setState(() {
+    change();
+    _problem = null;
+  });
+
+  /// A question about values that are probably typing mistakes, or null.
+  String? _doubtAbout(DateTime start, DateTime? end, double? amount) {
+    if (widget.kind.hasVolume) {
+      final volume = Volume(amount!, _unit);
+      return volume.oz > _largestUsualOz ? 'Is ${volume.label} right?' : null;
+    }
+    if (end == null) return null;
+    final duration = end.difference(start);
+    return duration > _longestUsualSleep
+        ? 'Is a sleep of ${hoursAndMinutes(duration)} right?'
+        : null;
+  }
+
+  Future<void> _submit() async {
     final now = DateTime.now();
-    final start = _start;
+    final start = _startsNow ? now : _start;
     final end = _end;
     final amount = _typedAmount;
     final problem = start == null
@@ -165,9 +192,26 @@ class _EntryFormState extends State<EntryForm> {
         ? 'End time cannot be in the future'
         : end != null && !end.isAfter(start)
         ? 'End time must be after start time'
+        : widget.kind == EntryKind.sleep &&
+              end == null &&
+              start != widget.existing?.start &&
+              now.difference(start) > _longestUsualOpenSleep
+        ? 'Add an end time for a sleep that started over '
+              '${_longestUsualOpenSleep.inHours} hours ago'
         : null;
     setState(() => _problem = problem);
     if (start == null || problem != null) return;
+
+    final doubt = _doubtAbout(start, end, amount);
+    if (doubt != null) {
+      final isRight = await confirm(
+        context,
+        title: 'Check this entry',
+        message: doubt,
+        action: 'Save Anyway',
+      );
+      if (!isRight || !mounted) return;
+    }
 
     final id = widget.existing?.id ?? '';
     final notes = _notes.text.trim();
@@ -225,12 +269,17 @@ class _EntryFormState extends State<EntryForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PickerField(
-          label: 'Start Time',
-          value: start == null ? null : clock.fieldTime(start),
-          onTap: () async {
-            final time = await pickPastTime(context, clock, start);
-            if (time != null) setState(() => _start = time);
+        EverySecond(
+          builder: (context, now) {
+            final shown = _startsNow ? now : start;
+            return PickerField(
+              label: 'Start Time',
+              value: shown == null ? null : clock.fieldTime(shown),
+              onTap: () async {
+                final time = await pickPastTime(context, clock, start);
+                if (time != null && mounted) _change(() => _start = time);
+              },
+            );
           },
         ),
         if (widget.kind == EntryKind.sleep)
@@ -239,9 +288,9 @@ class _EntryFormState extends State<EntryForm> {
             value: end == null ? null : clock.fieldTime(end),
             onTap: () async {
               final time = await pickPastTime(context, clock, end);
-              if (time != null) setState(() => _end = time);
+              if (time != null && mounted) _change(() => _end = time);
             },
-            onClear: () => setState(() => _end = null),
+            onClear: () => _change(() => _end = null),
           ),
         if (widget.kind == EntryKind.diaper)
           LabeledField(
@@ -266,6 +315,11 @@ class _EntryFormState extends State<EntryForm> {
                       decimal: true,
                     ),
                     decoration: const InputDecoration(hintText: '0.00'),
+                    // Leaves room for the fields and button below.
+                    scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 200),
+                    onChanged: (_) {
+                      if (_problem != null) _change(() {});
+                    },
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -322,6 +376,7 @@ class _EntryFormState extends State<EntryForm> {
                 minLines: 3,
                 maxLines: 6,
                 textCapitalization: TextCapitalization.sentences,
+                scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
                 decoration: const InputDecoration(
                   hintText: 'Optional notes...',
                 ),

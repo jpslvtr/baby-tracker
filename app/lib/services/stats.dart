@@ -62,26 +62,57 @@ Map<CalendarDay, Totals> totalsByDay(
   return byDay;
 }
 
-/// A day's sleep runs from the evening before to the morning after, so one
-/// night counts toward both days it touches. This matches the website.
-Duration sleepForDay(
+/// A sleep still open after this long was probably never ended.
+const longestOpenSleep = Duration(hours: 24);
+
+typedef SleepTotal = ({Duration duration, int count});
+
+/// Sleep between two moments. Overlapping sleeps, as when both parents log the
+/// same nap, count once. A sleep in progress counts up to [now].
+SleepTotal sleepBetween(
   Iterable<Entry> entries,
-  CalendarDay day,
-  FamilyClock clock,
-  FamilySettings settings,
+  DateTime from,
+  DateTime to,
+  DateTime now,
 ) {
-  final from = clock.instantAt(day.addDays(-1), hour: settings.nightStartHour);
-  final to = clock.instantAt(day.addDays(1), hour: settings.dayStartHour);
-  var total = Duration.zero;
+  final spans = <({DateTime start, DateTime end})>[];
   for (final sleep in entries.whereType<SleepEntry>()) {
-    final end = sleep.end;
-    if (end == null) continue;
+    final isForgotten = now.difference(sleep.start) >= longestOpenSleep;
+    final end = sleep.end ?? (isForgotten ? sleep.start : now);
     final start = sleep.start.isBefore(from) ? from : sleep.start;
     final stop = end.isAfter(to) ? to : end;
-    if (stop.isAfter(start)) total += stop.difference(start);
+    if (stop.isAfter(start)) spans.add((start: start, end: stop));
   }
-  return total;
+  spans.sort((a, b) => a.start.compareTo(b.start));
+
+  var duration = Duration.zero;
+  var count = 0;
+  var countedTo = from;
+  for (final (:start, :end) in spans) {
+    if (count == 0 || !start.isBefore(countedTo)) count++;
+    final uncounted = start.isBefore(countedTo) ? countedTo : start;
+    if (end.isAfter(uncounted)) {
+      duration += end.difference(uncounted);
+      countedTo = end;
+    }
+  }
+  return (duration: duration, count: count);
 }
+
+/// Sleep from the evening before [first] to the evening of [last], so each
+/// night belongs to the day it ends on. This matches the website.
+SleepTotal sleepForDays(
+  Iterable<Entry> entries,
+  CalendarDay first,
+  CalendarDay last,
+  FamilyClock clock,
+  FamilySettings settings,
+) => sleepBetween(
+  entries,
+  clock.instantAt(first.addDays(-1), hour: settings.nightStartHour),
+  clock.instantAt(last, hour: settings.nightStartHour),
+  DateTime.now(),
+);
 
 /// Today's sleep since the day started, counting a sleep still in progress.
 Duration napTime(
@@ -89,22 +120,43 @@ Duration napTime(
   DateTime now,
   FamilyClock clock,
   FamilySettings settings,
-) {
-  final dayStart = clock.instantAt(
-    clock.dayOf(now),
-    hour: settings.dayStartHour,
-  );
-  var total = Duration.zero;
-  for (final sleep in entries.whereType<SleepEntry>()) {
-    if (sleep.start.isBefore(dayStart)) continue;
-    total += (sleep.end ?? now).difference(sleep.start);
-  }
-  return total;
-}
+) => sleepBetween(
+  entries,
+  clock.instantAt(clock.dayOf(now), hour: settings.dayStartHour),
+  now,
+  now,
+).duration;
 
-/// The next three times after [last]. Once overdue, they count from [now].
-List<DateTime> projectedTimes(DateTime last, double hours, DateTime now) {
+/// The sleeps in progress, newest first, from [sleeps] in the same order. One
+/// that was never ended does not hold up newer sleeps.
+List<SleepEntry> openSleeps(List<Entry> sleeps, DateTime now) => [
+  for (final (index, sleep) in sleeps.whereType<SleepEntry>().indexed)
+    if (sleep.end == null &&
+        (index == 0 || now.difference(sleep.start) < longestOpenSleep))
+      sleep,
+];
+
+/// When the baby last woke up. Overlapping sleeps can end in a different order
+/// than they start.
+DateTime? lastWoke(Iterable<Entry> sleeps) => sleeps
+    .whereType<SleepEntry>()
+    .map((sleep) => sleep.end)
+    .nonNulls
+    .fold(null, (last, end) => last == null || end.isAfter(last) ? end : last);
+
+/// When the next three are due after [last]. Once overdue, the first is due
+/// now, and the others count from [now].
+List<String> nextTimes(
+  DateTime last,
+  double hours,
+  DateTime now,
+  FamilyClock clock,
+) {
   final step = Duration(minutes: (hours * 60).round());
-  final base = last.add(step).isBefore(now) ? now : last;
-  return [for (var i = 1; i <= 3; i++) base.add(step * i)];
+  final isOverdue = last.add(step).isBefore(now);
+  return [
+    if (isOverdue) 'in the next minute' else clock.time(last.add(step)),
+    for (var i = 1; i <= 2; i++)
+      clock.time(isOverdue ? now.add(step * i) : last.add(step * (i + 1))),
+  ];
 }

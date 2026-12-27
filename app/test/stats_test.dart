@@ -12,6 +12,7 @@ import 'package:burp_log/services/zone_names.dart';
 import 'package:burp_log/services/zone_search.dart';
 import 'package:burp_log/services/tracked.dart';
 import 'package:burp_log/widgets/entry_form.dart';
+import 'package:burp_log/widgets/stat_group.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest_all.dart' as zones;
 import 'package:timezone/timezone.dart' as tz;
@@ -177,33 +178,93 @@ void main() {
     expect(clock.time(late), '11:30 PM');
   });
 
-  test('a night counts toward both days it touches', () {
+  SleepTotal sleepOn(List<Entry> sleeps, int month, int day) {
+    final date = CalendarDay(2026, month, day);
+    return sleepForDays(sleeps, date, date, clock, settings);
+  }
+
+  test('a night counts once, toward the day it ends on', () {
     final sleeps = [SleepEntry(start: at(6, 1, 20), end: at(6, 2, 6))];
-    Duration on(int day) =>
-        sleepForDay(sleeps, CalendarDay(2026, 6, day), clock, settings);
-    expect(on(1), const Duration(hours: 10));
-    expect(on(2), const Duration(hours: 10));
-    expect(on(3), Duration.zero);
+    expect(sleepOn(sleeps, 6, 1).duration, Duration.zero);
+    expect(sleepOn(sleeps, 6, 2), (
+      duration: const Duration(hours: 10),
+      count: 1,
+    ));
+    expect(
+      sleepForDays(
+        sleeps,
+        CalendarDay(2026, 6, 1),
+        CalendarDay(2026, 6, 3),
+        clock,
+        settings,
+      ).duration,
+      const Duration(hours: 10),
+    );
+  });
+
+  test('the days add up to the total for all of them', () {
+    final sleeps = [
+      for (var day = 1; day <= 7; day++) ...[
+        SleepEntry(start: at(6, day, 18), end: at(6, day, 21)),
+        SleepEntry(start: at(6, day, 23), end: at(6, day + 1, 6)),
+      ],
+    ];
+    final days = [
+      for (var day = 2; day <= 6; day++) sleepOn(sleeps, 6, day).duration,
+    ];
+    expect(
+      days.reduce((a, b) => a + b),
+      sleepForDays(
+        sleeps,
+        CalendarDay(2026, 6, 2),
+        CalendarDay(2026, 6, 6),
+        clock,
+        settings,
+      ).duration,
+    );
   });
 
   test('sleep is measured in real hours when the clocks change', () {
     final sleeps = [SleepEntry(start: at(3, 7, 22), end: at(3, 8, 6))];
-    expect(
-      sleepForDay(sleeps, CalendarDay(2026, 3, 8), clock, settings),
-      const Duration(hours: 7),
-    );
+    expect(sleepOn(sleeps, 3, 8).duration, const Duration(hours: 7));
   });
 
-  test('a sleep in progress counts toward naps but not the day total', () {
+  test('a sleep in progress counts up to now, unless it was forgotten', () {
     final sleeps = [SleepEntry(start: at(6, 1, 13))];
+    SleepTotal until(DateTime now) =>
+        sleepBetween(sleeps, at(5, 31, 19), at(6, 30, 19), now);
+    expect(until(at(6, 1, 14)).duration, const Duration(hours: 1));
+    expect(until(at(6, 2, 13)), (duration: Duration.zero, count: 0));
+  });
+
+  test('a sleep both parents logged counts once', () {
+    final sleeps = [
+      SleepEntry(start: at(6, 1, 13, 10), end: at(6, 1, 14)),
+      SleepEntry(start: at(6, 1, 13), end: at(6, 1, 14, 30)),
+    ];
+    expect(sleepOn(sleeps, 6, 1), (
+      duration: const Duration(minutes: 90),
+      count: 1,
+    ));
+    expect(lastWoke(sleeps), at(6, 1, 14, 30));
+  });
+
+  test('sleep time today starts with the day', () {
+    final sleeps = [SleepEntry(start: at(5, 31, 20), end: at(6, 1, 8))];
     expect(
-      napTime(sleeps, at(6, 1, 14), clock, settings),
+      napTime(sleeps, at(6, 1, 9), clock, settings),
       const Duration(hours: 1),
     );
-    expect(
-      sleepForDay(sleeps, CalendarDay(2026, 6, 1), clock, settings),
-      Duration.zero,
-    );
+    expect(napTime(sleeps, at(6, 1, 5), clock, settings), Duration.zero);
+  });
+
+  test('every sleep in progress can be ended, but not a forgotten one', () {
+    final now = at(6, 5, 12);
+    final open = SleepEntry(id: 'open', start: at(6, 5, 11));
+    final other = SleepEntry(id: 'other', start: at(6, 5, 10, 50));
+    final forgotten = SleepEntry(id: 'forgotten', start: at(6, 1, 9));
+    expect(openSleeps([open, other, forgotten], now), [open, other]);
+    expect(openSleeps([forgotten], now), [forgotten]);
   });
 
   test('mixed diapers count as both pee and poo', () {
@@ -233,10 +294,39 @@ void main() {
     expect(totals.milkOz, closeTo(7.3814, 0.0001));
   });
 
-  test('projected times count from now once overdue', () {
+  test('next times count from now once overdue', () {
     final last = at(6, 1, 9);
-    expect(projectedTimes(last, 3, at(6, 1, 10)).first, at(6, 1, 12));
-    expect(projectedTimes(last, 3, at(6, 1, 13)).first, at(6, 1, 16));
+    expect(nextTimes(last, 3, at(6, 1, 10), clock), [
+      '12:00 PM',
+      '3:00 PM',
+      '6:00 PM',
+    ]);
+    expect(nextTimes(last, 3, at(6, 1, 13), clock), [
+      'in the next minute',
+      '4:00 PM',
+      '7:00 PM',
+    ]);
+  });
+
+  test('a filtered summary shows only what the filter covers', () {
+    final totals = Totals.of([
+      BottleEntry(
+        start: at(6, 1, 9),
+        kind: MilkKind.formula,
+        volume: const Volume(4, VolumeUnit.oz),
+      ),
+    ]);
+    List<String> labels(EntryFilter filter) => [
+      for (final (label, _) in feedLines(totals, settings, filter: filter))
+        label,
+    ];
+    expect(labels(EntryFilter.formula), ['Number of Feeds', 'Formula']);
+    expect(labels(EntryFilter.bottles), [
+      'Number of Feeds',
+      'Breast Milk',
+      'Formula',
+      'Total Milk Volume',
+    ]);
   });
 
   test('entries keep the fields the website stores', () {

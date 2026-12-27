@@ -18,6 +18,14 @@ function join(db, uid, code) {
     const batch = writeBatch(db);
     batch.update(doc(db, 'families/f1'), { memberIds: arrayUnion(uid), joinCode: code });
     batch.set(doc(db, `users/${uid}`), { familyId: 'f1' });
+    batch.delete(doc(db, `invites/${code}`));
+    return batch.commit();
+}
+
+function joinWebsite(db, uid, code) {
+    const batch = writeBatch(db);
+    batch.set(doc(db, `guests/${uid}`), { joinCode: code });
+    batch.delete(doc(db, `invites/${code}`));
     return batch.commit();
 }
 
@@ -72,12 +80,16 @@ test('nobody else can touch the website data', async () => {
 test('a current website invite lets one person use the website data', async () => {
     const db = signedIn('bob');
     const guest = doc(db, 'guests/bob');
-    for (const code of ['WEBSITE0', 'GOODCODE', 'NOSUCHXX']) await assertFails(setDoc(guest, { joinCode: code }));
+    for (const code of ['WEBSITE0', 'GOODCODE', 'NOSUCHXX']) await assertFails(joinWebsite(db, 'bob', code));
     await assertFails(setDoc(guest, {}));
-    await assertFails(setDoc(doc(db, 'guests/zed'), { joinCode: 'WEBSITE1' }));
+    await assertFails(setDoc(guest, { joinCode: 'WEBSITE1' }));
+    await assertFails(joinWebsite(db, 'zed', 'WEBSITE1'));
+    await assertFails(deleteDoc(doc(db, 'invites/WEBSITE1')));
     await assertFails(getDocs(collection(db, 'entries')));
-    await assertSucceeds(setDoc(guest, { joinCode: 'WEBSITE1' }));
-    await assertSucceeds(setDoc(guest, { joinCode: 'WEBSITE1' }));
+    await assertSucceeds(joinWebsite(db, 'bob', 'WEBSITE1'));
+    await assertSucceeds(joinWebsite(db, 'bob', 'WEBSITE1'));
+    await assertFails(joinWebsite(signedIn('cat'), 'cat', 'WEBSITE1'));
+    await assertSucceeds(getDoc(guest));
     await assertSucceeds(getDocs(collection(db, 'entries')));
     await assertSucceeds(setDoc(doc(db, 'entries/new'), { type: 'Pump' }));
     await assertFails(getDoc(doc(db, 'families/f1')));
@@ -148,7 +160,11 @@ test('a current invite for the family lets one person in', async () => {
     await assertFails(updateDoc(family, { memberIds: arrayUnion('bob', 'zed'), joinCode: 'GOODCODE' }));
     await assertFails(updateDoc(family, { memberIds: ['bob'], joinCode: 'GOODCODE' }));
     await assertFails(updateDoc(family, { memberIds: arrayUnion('bob'), joinCode: 'GOODCODE', settings: { x: 1 } }));
+    await assertFails(updateDoc(family, { memberIds: arrayUnion('bob'), joinCode: 'GOODCODE' }));
+    await assertFails(deleteDoc(doc(db, 'invites/GOODCODE')));
     await assertSucceeds(join(db, 'bob', 'GOODCODE'));
+    await assertSucceeds(join(db, 'bob', 'GOODCODE'));
+    await assertFails(join(signedIn('cat'), 'cat', 'GOODCODE'));
     await assertSucceeds(getDocs(collection(db, 'families/f1/entries')));
 });
 

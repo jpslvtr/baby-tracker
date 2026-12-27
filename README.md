@@ -144,7 +144,7 @@ Use archived when you stop tracking something but want to keep its history, like
 Sleep uses two hours of the day, set in setup (defaults 7am and 7pm):
 
 - Sleep Time on Add Entry adds up today's sleep since the day start hour.
-- Daily totals in Data and Graphs run from the night start hour the evening before to the day start hour the morning after. A day's total includes the night before and the night after it.
+- Daily totals in Data and Graphs run from the night start hour the evening before to the night start hour that evening. Each night belongs to the day it ends on, so the days add up to the total for a longer range. Overlapping sleeps count once, and a sleep in progress counts up to now.
 
 ### Formula brands
 
@@ -203,7 +203,7 @@ The data lives in your Firestore database:
 - `meta/lastChange`: updated on every change so other phones know to refresh
 - `meta/settings`: the iOS app's settings for your family
 - `families` and `users`: other families in the iOS app, if you allow them
-- `invites` and `guests`: invite codes, and the people who joined your family with one. To remove someone, delete their document in `guests`. Its name is their user ID, which Firebase lists under Authentication. Delete any codes in `invites` too, since each works for 7 days.
+- `invites` and `guests`: invite codes, and the people who joined your family with one. To remove someone, delete their document in `guests`. Its name is their user ID, which Firebase lists under Authentication. Delete any codes in `invites` too, since each unused one works for 7 days.
 
 Your settings live in `tracker.config.json`, `firestore.rules` and `.firebaserc`. All three are gitignored.
 

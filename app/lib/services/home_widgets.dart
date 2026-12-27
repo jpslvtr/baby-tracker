@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../app_state.dart';
 import '../models/entry.dart';
 import '../models/family_settings.dart';
+import 'family_clock.dart';
 import 'tracked.dart';
 
 /// Keeps the Home Screen and Lock Screen widgets showing what the app shows.
@@ -71,6 +72,7 @@ class HomeWidgets {
     List<Entry>? recent;
     // Looked up only for what the recent days do not have.
     final older = <String, List<Entry>?>{};
+    final searched = <String, int>{};
     List<Entry> entriesFor(Tracked item) {
       final found = [...?recent].where(item.matches).toList();
       return found.isEmpty ? [...?older[item.source?.type]] : found;
@@ -84,6 +86,7 @@ class HomeWidgets {
       jsonEncode({
         'familyPath': family.path,
         'timeZone': _state.displayZone ?? settings.timeZone,
+        'familyTimeZone': settings.timeZone,
         'dayStartHour': settings.dayStartHour,
         'usesEmulator': usesEmulator,
         'savedAt': DateTime.now().millisecondsSinceEpoch,
@@ -124,26 +127,37 @@ class HomeWidgets {
           ),
         );
 
+    // Goes further back each time until everything of this type is found.
+    void lookBack(String type, int count) {
+      older[type] = null;
+      searched[type] = count;
+      listen(_state.store.watchLatest(family, type, count), (entries) {
+        if (searched[type] != count) return;
+        final isMissing = timed.any(
+          (item) =>
+              item.source!.type == type &&
+              !entries.any(item.matches) &&
+              ![...?recent].any(item.matches),
+        );
+        isMissing && entries.length == count
+            ? lookBack(type, count * 5)
+            : older[type] = entries;
+      });
+    }
+
     listen(_state.store.watchRecent(family, clock), (entries) {
       recent = entries;
       for (final item in timed) {
         final (:type, :count) = item.source!;
         if (older.containsKey(type) || entries.any(item.matches)) continue;
-        older[type] = null;
-        listen(
-          _state.store.watchLatest(family, type, count),
-          (entries) => older[type] = entries,
-        );
+        lookBack(type, count);
       }
     });
     if (tracksVitaminD) {
       // Reaches past today, in case the app stays open overnight.
+      final today = FamilyClock(settings.timeZone).today;
       listen(
-        _state.store.watchVitaminD(
-          family,
-          clock.today,
-          clock.today.addDays(30),
-        ),
+        _state.store.watchVitaminD(family, today, today.addDays(30)),
         (days) => vitaminDDays = days,
       );
     }

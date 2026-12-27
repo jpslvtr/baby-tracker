@@ -13,8 +13,25 @@ import 'add_tab.dart';
 import 'export_page.dart';
 import 'licenses_page.dart';
 
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  Stream<bool>? _isGuest;
+
+  @override
+  void initState() {
+    super.initState();
+    final state = context.read<AppState>();
+    if (state.stage case Ready(:final user, :final family)
+        when family.isWebsite) {
+      _isGuest = state.store.watchIsGuest(user);
+    }
+  }
 
   Future<void> _invite(BuildContext context, Ready ready) {
     // Without a connection, saving the code would wait forever.
@@ -65,7 +82,8 @@ class SettingsPage extends StatelessWidget {
                   snapshot.hasError
                       ? 'Check your connection and try again.'
                       : 'Anyone with this code can see and change your '
-                            'family\'s entries. It works for 7 days.',
+                            'family\'s entries. It works once, within '
+                            '7 days.',
                 ),
               ],
             ),
@@ -93,9 +111,11 @@ class SettingsPage extends StatelessWidget {
     final agreed = await confirm(
       context,
       title: 'Leave this family?',
-      message:
-          'You will need a new invite code to come back. If nobody else is '
-          'in this family, its entries are deleted for good.',
+      message: ready.family.isWebsite
+          ? 'You will need a new invite code to come back. The family keeps '
+                'its entries.'
+          : 'You will need a new invite code to come back. If nobody else is '
+                'in this family, its entries are deleted for good.',
       action: 'Leave',
     );
     if (!agreed || !context.mounted) return;
@@ -169,42 +189,51 @@ class SettingsPage extends StatelessWidget {
                 ),
                 SettingsForm.edit(
                   saved: stage.settings,
+                  isBrandUsed: (brand) =>
+                      state.store.isBrandUsed(stage.family, brand),
                   onChanged: (settings) => saveInBackground(
-                    context,
-                    state.store.saveSettings(stage.family, settings),
+                    ScaffoldMessenger.of(context),
+                    state.store.saveSettings(
+                      stage.family,
+                      settings,
+                      saved: stage.settings,
+                    ),
                   ),
                 ),
-                Section.rows(
-                  title: 'Account',
-                  note:
-                      'Signed in as ${stage.user.email ?? 'a private account'}',
-                  rows: [
-                    SettingRow(
-                      'Invite a family member',
-                      onTap: () => _invite(context, stage),
-                    ),
-                    SettingRow(
-                      'Export entries',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => ExportPage(ready: stage),
+                StreamBuilder<bool>(
+                  stream: _isGuest,
+                  builder: (context, isGuest) => Section.rows(
+                    title: 'Account',
+                    note:
+                        'Signed in as ${stage.user.email ?? 'a private account'}',
+                    rows: [
+                      SettingRow(
+                        'Invite a family member',
+                        onTap: () => _invite(context, stage),
+                      ),
+                      SettingRow(
+                        'Export entries',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => ExportPage(ready: stage),
+                          ),
                         ),
                       ),
-                    ),
-                    SettingRow('Sign out', onTap: state.auth.signOut),
-                    if (!stage.family.isWebsite)
+                      SettingRow('Sign out', onTap: state.auth.signOut),
+                      if (!stage.family.isWebsite || isGuest.data == true)
+                        SettingRow(
+                          'Leave this family',
+                          onTap: () => _leave(context, stage),
+                        ),
                       SettingRow(
-                        'Leave this family',
-                        onTap: () => _leave(context, stage),
+                        'Delete account',
+                        color: context.colors.error,
+                        onTap: () =>
+                            deleteAccount(context, stage.user, stage.family),
                       ),
-                    SettingRow(
-                      'Delete account',
-                      color: context.colors.error,
-                      onTap: () =>
-                          deleteAccount(context, stage.user, stage.family),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 Section.rows(
                   title: 'About',

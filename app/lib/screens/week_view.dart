@@ -40,6 +40,8 @@ class _WeekViewState extends State<WeekView> {
     initialScrollOffset: _offsetCentering(_today),
   )..addListener(_followScroll);
   late CalendarDay _week = _thisWeek;
+  bool _isAtToday = true;
+  double? _shownDayWidth;
 
   /// Fits a full line of totals, and grows with the phone's text size.
   double get _cardWidth => MediaQuery.textScalerOf(context).scale(250);
@@ -51,7 +53,29 @@ class _WeekViewState extends State<WeekView> {
   double _offsetCentering(CalendarDay day) =>
       max(0, _offsetOf(day) + _edge + (_cardWidth - _screenWidth) / 2);
 
+  /// Bigger or smaller text changes the width of the days, so the one in the
+  /// middle has to be found again.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final width = _dayWidth;
+    final oldWidth = _shownDayWidth;
+    _shownDayWidth = width;
+    if (oldWidth == null || oldWidth == width || !_scroll.hasClients) return;
+    final toCenter = _screenWidth / 2 - _edge;
+    final daysToCenter = (_scroll.offset + toCenter) / oldWidth;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _jump(max(0, daysToCenter * width - toCenter));
+    });
+  }
+
   void _followScroll() {
+    final atToday = min(
+      _offsetCentering(_today),
+      _scroll.position.maxScrollExtent,
+    );
+    final isAtToday = (_scroll.offset - atToday).abs() < 1;
+    if (isAtToday != _isAtToday) setState(() => _isAtToday = isAtToday);
     final center = _scroll.offset + _screenWidth / 2 - _edge;
     final index = (center / (_dayWidth * 7)).floor().clamp(0, _weekCount - 1);
     final week = _firstWeek.addDays(index * 7);
@@ -145,9 +169,9 @@ class _WeekViewState extends State<WeekView> {
             'Current Week',
             fontSize: 14,
             padding: const EdgeInsets.all(10),
-            onPressed: canGoForward
-                ? () => _jump(_offsetCentering(_today))
-                : null,
+            onPressed: _isAtToday
+                ? null
+                : () => _jump(_offsetCentering(_today)),
           ),
         ],
       ),
@@ -211,12 +235,13 @@ class _WeekCards extends StatelessWidget {
                       ? null
                       : (
                           totals: byDay[week.addDays(i)] ?? Totals(),
-                          sleep: sleepForDay(
+                          sleep: sleepForDays(
                             entries,
+                            week.addDays(i),
                             week.addDays(i),
                             ready.clock,
                             ready.settings,
-                          ),
+                          ).duration,
                           gotVitaminD:
                               vitaminD?.contains(week.addDays(i)) ?? false,
                         ),
@@ -297,7 +322,8 @@ class _DayCard extends StatelessWidget {
     final (:totals, :sleep, :gotVitaminD) = stats;
     final feeds = feedLines(totals, settings);
     return [
-      if (settings.vitaminD.showsStat(gotVitaminD ? 1 : 0)) ...[
+      if ((gotVitaminD || day <= ready.clock.today) &&
+          settings.vitaminD.showsStat(gotVitaminD ? 1 : 0)) ...[
         const StatGroup('Vitamin D', []),
         Text(
           gotVitaminD ? 'Yes' : 'No',
@@ -320,8 +346,8 @@ class _DayCard extends StatelessWidget {
           smallPrint:
               '${FamilyClock.weekday(day.addDays(-1))} '
               '${hourLabel(settings.nightStartHour)} - '
-              '${FamilyClock.weekday(day.addDays(1))} '
-              '${hourLabel(settings.dayStartHour)}',
+              '${FamilyClock.weekday(day)} '
+              '${hourLabel(settings.nightStartHour)}',
         ),
     ];
   }

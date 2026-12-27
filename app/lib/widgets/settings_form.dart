@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../app_state.dart';
 import '../models/family_settings.dart';
 import '../services/family_clock.dart';
 import '../services/zone_search.dart';
@@ -19,18 +21,21 @@ class SettingsForm extends StatefulWidget {
     required Future<void> Function(FamilySettings settings) this.onStart,
   }) : saved = null,
        onChanged = null,
+       isBrandUsed = null,
        _keepsHistory = hasHistory;
 
   const SettingsForm.edit({
     super.key,
     required FamilySettings this.saved,
     required void Function(FamilySettings settings) this.onChanged,
+    required Future<bool> Function(String brand) this.isBrandUsed,
   }) : onStart = null,
        _keepsHistory = true;
 
   final FamilySettings? saved;
   final Future<void> Function(FamilySettings settings)? onStart;
   final void Function(FamilySettings settings)? onChanged;
+  final Future<bool> Function(String brand)? isBrandUsed;
 
   /// Whether what is turned off still shows its past entries.
   final bool _keepsHistory;
@@ -52,12 +57,15 @@ class SettingsFormState extends State<SettingsForm> {
   late FeatureState _pumping = _off;
   late FeatureState _vitaminD = _off;
   List<String> _brands = const [];
+  List<String> _pastBrands = const [];
   int _dayStart = 7;
   int _nightStart = 19;
   double? _nextFeed;
   double _nextPump = 4;
   bool _starting = false;
   bool _isTyping = false;
+  bool _needsBirthDate = false;
+  final _babySection = GlobalKey();
 
   FeatureState get _off =>
       widget._keepsHistory ? FeatureState.archived : FeatureState.off;
@@ -94,6 +102,7 @@ class SettingsFormState extends State<SettingsForm> {
     _pumping = saved.pumping;
     _vitaminD = saved.vitaminD;
     _brands = saved.brands;
+    _pastBrands = saved.pastBrands;
     _dayStart = saved.dayStartHour;
     _nightStart = saved.nightStartHour;
     _nextFeed = saved.nextFeedHours;
@@ -107,32 +116,39 @@ class SettingsFormState extends State<SettingsForm> {
     super.dispose();
   }
 
-  FamilySettings _settings(CalendarDay birthDate, String zone) {
-    final saved = widget.saved;
-    return FamilySettings(
-      babyName: _name.text.trim(),
-      birthDate: birthDate,
-      timeZone: zone,
-      unit: _unit,
-      diapers: _diapers,
-      breastMilk: _breastMilk,
-      formula: _formula,
-      solids: _solids,
-      sleep: _sleep,
-      pumping: _pumping,
-      vitaminD: _vitaminD,
-      brands: _brands,
-      // Old bottles keep their brand after it leaves the list.
-      pastBrands: {
-        ...?saved?.pastBrands,
-        ...?saved?.brands,
-      }.difference(_brands.toSet()).toList(),
-      dayStartHour: _dayStart,
-      nightStartHour: _nightStart,
-      nextFeedHours: _nextFeed,
-      nextPumpHours: _nextPump,
-    );
-  }
+  FamilySettings _settings(CalendarDay birthDate, String zone) =>
+      FamilySettings(
+        babyName: _name.text.trim(),
+        birthDate: birthDate,
+        timeZone: zone,
+        unit: _unit,
+        diapers: _diapers,
+        breastMilk: _breastMilk,
+        formula: _formula,
+        solids: _solids,
+        sleep: _sleep,
+        pumping: _pumping,
+        vitaminD: _vitaminD,
+        brands: _brands,
+        pastBrands: _pastBrands,
+        dayStartHour: _dayStart,
+        nightStartHour: _nightStart,
+        nextFeedHours: _nextFeed,
+        nextPumpHours: _nextPump,
+      );
+
+  void _pickBrand(String brand, {required bool isPicked}) => _change(() {
+    final others = _brands.where((other) => other != brand);
+    final past = _pastBrands.where((other) => other != brand);
+    _brands = [...others, if (isPicked) brand];
+    // Old bottles keep their brand after it leaves the list.
+    _pastBrands = [...past, if (!isPicked) brand];
+  });
+
+  void _deleteBrand(String brand) => _change(() {
+    _brands = [..._brands.where((other) => other != brand)];
+    _pastBrands = [..._pastBrands.where((other) => other != brand)];
+  });
 
   void _change(VoidCallback change) {
     setState(change);
@@ -150,14 +166,18 @@ class SettingsFormState extends State<SettingsForm> {
     final birthDate = _birthDate;
     final zone = _zone;
     if (birthDate == null) {
-      return showMessage(context, 'Choose the birth date.');
+      setState(() => _needsBirthDate = true);
+      return Scrollable.ensureVisible(
+        _babySection.currentContext!,
+        duration: const Duration(milliseconds: 200),
+      );
     }
     if (zone == null) return showMessage(context, 'Choose a time zone.');
     setState(() => _starting = true);
     await attempt(
       context,
       () => widget.onStart!(_settings(birthDate, zone)),
-      failure: 'Could not save. Please try again.',
+      failure: 'Could not save. Check your connection and try again.',
     );
     if (mounted) setState(() => _starting = false);
   }
@@ -167,7 +187,9 @@ class SettingsFormState extends State<SettingsForm> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Section.rows(
+        key: _babySection,
         title: 'Your Baby',
+        note: widget.saved == null ? null : _otherZoneNote(context),
         rows: [
           _textRow('Name', _name, hint: 'Optional'),
           SettingRow.picker(
@@ -183,9 +205,18 @@ class SettingsFormState extends State<SettingsForm> {
                 initial: _birthDate ?? today,
                 last: today,
               );
-              if (day != null) _change(() => _birthDate = day);
+              if (day == null) return;
+              _change(() {
+                _birthDate = day;
+                _needsBirthDate = false;
+              });
             },
           ),
+          if (_needsBirthDate)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: StatusBox.error('Choose the birth date'),
+            ),
           SettingRow.picker(
             'Time Zone',
             value: _zone == null ? 'Choose' : zoneName(_zone!),
@@ -241,8 +272,12 @@ class SettingsFormState extends State<SettingsForm> {
                 onTap: () => pickBrands(
                   context,
                   picked: _brands,
-                  past: widget.saved?.pastBrands ?? const [],
-                  onChanged: (brands) => _change(() => _brands = brands),
+                  past: _pastBrands,
+                  changes: BrandChanges(
+                    onPicked: _pickBrand,
+                    onDeleted: _deleteBrand,
+                    isUsed: widget.isBrandUsed,
+                  ),
                 ),
               ),
             if (_breastMilk.isAddable || _formula.isAddable)
@@ -305,6 +340,15 @@ class SettingsFormState extends State<SettingsForm> {
         ),
     ],
   );
+
+  /// Explains why changing the family's zone may not change the times here.
+  String? _otherZoneNote(BuildContext context) {
+    final shown = context.watch<AppState>().displayZone;
+    return shown == null || shown == _zone
+        ? null
+        : 'This phone shows times in ${zoneName(shown)}, which was picked on '
+              'the home screen.';
+  }
 
   /// The usual intervals, plus a stored one that is not among them.
   static List<double> _hoursWith(double? current) =>
@@ -384,6 +428,7 @@ class SettingsFormState extends State<SettingsForm> {
             controller: text,
             textAlign: TextAlign.right,
             textCapitalization: TextCapitalization.words,
+            autocorrect: false,
             onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
             decoration: InputDecoration(
               hintText: hint,

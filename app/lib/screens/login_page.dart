@@ -36,42 +36,58 @@ class _LoginPageState extends State<LoginPage> {
           children: [
             SafeArea(
               minimum: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Spacer(),
-                  const Text(
-                    'Burp\nLog',
-                    style: TextStyle(
-                      fontSize: 40,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -1.5,
-                      height: 1.2,
+              // Scrolls when large text does not fit a small phone.
+              child: CustomScrollView(
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Spacer(),
+                        const Text(
+                          'Burp\nLog',
+                          style: TextStyle(
+                            fontSize: 40,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: -1.5,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          "Track your baby's day.",
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: colors.mutedText,
+                          ),
+                        ),
+                        const Spacer(),
+                        AppButton(
+                          'Continue with Google',
+                          leading: Image.asset(
+                            'assets/google_logo.png',
+                            height: 18,
+                          ),
+                          tone: ButtonTone.outlined,
+                          fontSize: 18,
+                          onPressed: () =>
+                              _run((auth) => auth.signInWithGoogle()),
+                        ),
+                        const SizedBox(height: 12),
+                        AppButton(
+                          'Continue with Apple',
+                          leading: CustomPaint(
+                            size: const Size(16, 20),
+                            painter: AppleLogoPainter(color: colors.card),
+                          ),
+                          tone: ButtonTone.primary,
+                          fontSize: 18,
+                          onPressed: () =>
+                              _run((auth) => auth.signInWithApple()),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    "Track your baby's day.",
-                    style: TextStyle(fontSize: 14, color: colors.mutedText),
-                  ),
-                  const Spacer(),
-                  AppButton(
-                    'Continue with Google',
-                    leading: Image.asset('assets/google_logo.png', height: 18),
-                    tone: ButtonTone.outlined,
-                    fontSize: 18,
-                    onPressed: () => _run((auth) => auth.signInWithGoogle()),
-                  ),
-                  const SizedBox(height: 12),
-                  AppButton(
-                    'Continue with Apple',
-                    leading: CustomPaint(
-                      size: const Size(16, 20),
-                      painter: AppleLogoPainter(color: colors.card),
-                    ),
-                    tone: ButtonTone.primary,
-                    fontSize: 18,
-                    onPressed: () => _run((auth) => auth.signInWithApple()),
                   ),
                 ],
               ),

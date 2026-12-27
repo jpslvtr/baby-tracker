@@ -199,7 +199,7 @@ class _EntriesViewState extends State<EntriesView> {
         if (settings.sleep.isVisible)
           SmallPrint(
             'Sleep: prev day ${hourLabel(settings.nightStartHour)} - '
-            'next day ${hourLabel(settings.dayStartHour)}',
+            '${hourLabel(settings.nightStartHour)}',
           ),
       ],
     ),
@@ -227,10 +227,11 @@ class _Summary extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = ready.settings;
     final totals = Totals.of(shown);
+    final sleep = sleepForDays(nearby, from, to, ready.clock, settings);
     bool showing(Set<EntryFilter> filters) =>
         filter == EntryFilter.all || filters.contains(filter);
 
-    final feeds = feedLines(totals, settings);
+    final feeds = feedLines(totals, settings, filter: filter);
     final groups = [
       if (feeds.isNotEmpty &&
           showing({
@@ -242,21 +243,20 @@ class _Summary extends StatelessWidget {
         StatGroup('Feeds', feeds),
       if (showing({EntryFilter.diapers, EntryFilter.pee, EntryFilter.poo}) &&
           settings.diapers.showsStat(totals.diapers))
-        StatGroup('Diapers', diaperLines(totals)),
+        StatGroup('Diapers', diaperLines(totals, filter: filter)),
       if (showing({EntryFilter.pump}) &&
           settings.pumping.showsStat(totals.pumps))
         StatGroup('Pumps', pumpLines(totals)),
-      if (showing({EntryFilter.sleep}) &&
-          settings.sleep.showsStat(totals.sleeps))
+      if (showing({EntryFilter.sleep}) && settings.sleep.showsStat(sleep.count))
         StatGroup(
           'Sleep',
           [
-            ('Total Sleep', hoursAndMinutes(_totalSleep())),
-            ('Number of Sleeps', '${totals.sleeps}'),
+            ('Total Sleep', hoursAndMinutes(sleep.duration)),
+            ('Number of Sleeps', '${sleep.count}'),
           ],
           smallPrint:
               'prev day ${hourLabel(settings.nightStartHour)} - '
-              'next day ${hourLabel(settings.dayStartHour)}',
+              '${hourLabel(settings.nightStartHour)}',
         ),
     ];
     if (groups.isEmpty) return const SizedBox.shrink();
@@ -268,23 +268,6 @@ class _Summary extends StatelessWidget {
         children: groups,
       ),
     );
-  }
-
-  Duration _totalSleep() {
-    final sleeps = nearby.whereType<SleepEntry>().toList();
-    final byDay = <CalendarDay, List<SleepEntry>>{};
-    for (final sleep in sleeps) {
-      byDay.putIfAbsent(ready.clock.dayOf(sleep.start), () => []).add(sleep);
-    }
-    var total = Duration.zero;
-    for (var day = from; day <= to; day = day.addDays(1)) {
-      final touching = [
-        for (var offset = -2; offset <= 1; offset++)
-          ...?byDay[day.addDays(offset)],
-      ];
-      total += sleepForDay(touching, day, ready.clock, ready.settings);
-    }
-    return total;
   }
 }
 
@@ -328,6 +311,7 @@ class _EntryCard extends StatelessWidget {
 
   Future<void> _edit(BuildContext context) async {
     final store = context.read<AppState>().store;
+    final messenger = ScaffoldMessenger.of(context);
     final edited = await showDialog<Entry>(
       context: context,
       barrierDismissible: false,
@@ -355,20 +339,21 @@ class _EntryCard extends StatelessWidget {
         ),
       ),
     );
-    if (edited == null || !context.mounted) return;
-    saveInBackground(context, store.save(ready.family, edited));
+    if (edited == null) return;
+    saveInBackground(messenger, store.save(ready.family, edited));
   }
 
   Future<void> _delete(BuildContext context) async {
     final store = context.read<AppState>().store;
+    final messenger = ScaffoldMessenger.of(context);
     final agreed = await confirm(
       context,
       title: 'Delete this entry?',
       message: '${entry.title}, ${ready.clock.dateTime(entry.start)}',
       action: 'Delete',
     );
-    if (!agreed || !context.mounted) return;
-    saveInBackground(context, store.delete(ready.family, entry));
+    if (!agreed) return;
+    saveInBackground(messenger, store.delete(ready.family, entry));
   }
 
   static DateTime? _latestPoo(Iterable<Entry> newestFirst, DateTime before) =>

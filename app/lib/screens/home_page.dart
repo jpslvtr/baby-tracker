@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -5,6 +7,7 @@ import '../app_state.dart';
 import '../services/zone_search.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
+import '../widgets/offline_note.dart';
 import '../widgets/zone_sheet.dart';
 import 'add_tab.dart';
 import 'data_tab.dart';
@@ -27,6 +30,7 @@ class _HomePageState extends State<HomePage> {
   /// ready when opened.
   bool _loadsAll = false;
   late final AppLifecycleListener _lifecycle;
+  Timer? _midnight;
 
   @override
   void initState() {
@@ -35,11 +39,32 @@ class _HomePageState extends State<HomePage> {
       (_) => setState(() => _loadsAll = true),
     );
     // The day may have changed while the app was away.
-    _lifecycle = AppLifecycleListener(onResume: () => setState(() {}));
+    _lifecycle = AppLifecycleListener(onResume: _startDay);
+    _waitForMidnight();
+  }
+
+  @override
+  void didUpdateWidget(HomePage old) {
+    super.didUpdateWidget(old);
+    // Midnight comes at another time in another zone.
+    _waitForMidnight();
+  }
+
+  void _startDay() {
+    setState(() {});
+    _waitForMidnight();
+  }
+
+  void _waitForMidnight() {
+    final clock = widget.ready.clock;
+    final midnight = clock.instantAt(clock.today.addDays(1));
+    _midnight?.cancel();
+    _midnight = Timer(midnight.difference(DateTime.now()), _startDay);
   }
 
   @override
   void dispose() {
+    _midnight?.cancel();
     _lifecycle.dispose();
     super.dispose();
   }
@@ -85,6 +110,7 @@ class _HomePageState extends State<HomePage> {
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
               child: _Header(ready: ready),
             ),
+            OfflineNote(key: ValueKey(ready.family.path), ready: ready),
             Expanded(
               child: IndexedStack(
                 index: _tab,
@@ -151,13 +177,15 @@ class _ZoneButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final shown = state.displayZone ?? familyZone;
+    final label = zoneLabel(shown);
     return Tooltip(
       message: 'Time zone',
       child: SizedBox(
-        width: 66,
+        // "GMT+3:30" needs more room than "EST" to stay on one line.
+        width: label.length > 6 ? 84 : 66,
         height: 38,
         child: AppButton(
-          zoneLabel(shown),
+          label,
           fontSize: 13,
           padding: const EdgeInsets.symmetric(horizontal: 4),
           onPressed: () async {
