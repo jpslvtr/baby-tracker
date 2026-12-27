@@ -3,6 +3,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../models/family_settings.dart';
 import '../services/family_clock.dart';
+import '../theme.dart';
 import 'brand_sheet.dart';
 import 'common.dart';
 import 'controls.dart';
@@ -200,6 +201,12 @@ class SettingsFormState extends State<SettingsForm> {
             ? 'Turning something off keeps its past entries.'
             : null,
         rows: [
+          Row(
+            children: [
+              Expanded(child: _allFeatures('Turn on all', on: true)),
+              Expanded(child: _allFeatures('Turn off all', on: false)),
+            ],
+          ),
           _feature('Diapers', _diapers, (v) => _diapers = v),
           _feature('Breast Milk Bottles', _breastMilk, (v) => _breastMilk = v),
           _feature('Formula Bottles', _formula, (v) => _formula = v),
@@ -308,6 +315,35 @@ class SettingsFormState extends State<SettingsForm> {
 
   static String _every(double hours) =>
       hours == 1 ? 'Every hour' : 'Every ${_plain(hours)} hours';
+
+  /// Grey when there is nothing left to turn on or off.
+  Widget _allFeatures(String label, {required bool on}) {
+    final isDone = [
+      _diapers,
+      _breastMilk,
+      _formula,
+      _sleep,
+      _solids,
+      _pumping,
+      _vitaminD,
+    ].every((state) => state.isAddable == on);
+    return SettingRow(
+      label,
+      color: isDone ? context.colors.mutedText : null,
+      onTap: isDone
+          ? null
+          : () => _change(() {
+              final state = on ? FeatureState.on : _off;
+              _diapers = state;
+              _breastMilk = state;
+              _formula = state;
+              _sleep = state;
+              _solids = state;
+              _pumping = state;
+              _vitaminD = state;
+            }),
+    );
+  }
 
   Widget _feature(
     String label,

@@ -380,9 +380,9 @@ void main() {
       'Solids',
       'Vitamin D',
     ];
-    for (final feature in features) {
-      await tap(settingRow(feature));
-    }
+    // One is already off, and this leaves it off.
+    await tap(settingRow('Turn off all'));
+    expect(features.any(isOn), isFalse);
     await tap(find.byType(BackButton));
     await tapText('Add Entry');
     await waitFor(find.textContaining('Nothing is turned on'));
@@ -390,9 +390,10 @@ void main() {
     expect(find.text('New Entry'), findsNothing);
     expect(find.byType(EverySecond), findsNothing);
     await tap(find.byIcon(Icons.settings));
-    for (final feature in features) {
-      await tap(settingRow(feature));
-    }
+    await tap(settingRow('Turn on all'));
+    expect(features.every(isOn), isTrue);
+    await tap(settingRow('Pumping'));
+    expect((await settings())['pumping'], 'archived');
 
     // A change from another phone shows here without reopening the page.
     await db.doc('families/$familyId').set({

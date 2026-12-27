@@ -191,37 +191,40 @@ class _WeekCards extends StatelessWidget {
   /// [entries] is null while they load.
   Widget _days(List<Entry>? entries, Set<CalendarDay>? vitaminD) {
     final byDay = totalsByDay(entries ?? const [], ready.clock);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < 7; i++)
-          Container(
-            width: cardWidth,
-            margin: const EdgeInsets.only(right: _gap),
-            // Only reached on small screens, where a full day does not fit.
-            child: SingleChildScrollView(
-              primary: false,
-              padding: const EdgeInsets.only(bottom: 20),
-              child: _DayCard(
-                ready: ready,
-                day: week.addDays(i),
-                stats: entries == null
-                    ? null
-                    : (
-                        totals: byDay[week.addDays(i)] ?? Totals(),
-                        sleep: sleepForDay(
-                          entries,
-                          week.addDays(i),
-                          ready.clock,
-                          ready.settings,
+    return LayoutBuilder(
+      builder: (_, space) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < 7; i++)
+            Container(
+              width: cardWidth,
+              margin: const EdgeInsets.only(right: _gap),
+              // Only reached on small screens, where a full day does not fit.
+              child: SingleChildScrollView(
+                primary: false,
+                padding: const EdgeInsets.only(bottom: _edge),
+                child: _DayCard(
+                  minHeight: max(0, space.maxHeight - _edge),
+                  ready: ready,
+                  day: week.addDays(i),
+                  stats: entries == null
+                      ? null
+                      : (
+                          totals: byDay[week.addDays(i)] ?? Totals(),
+                          sleep: sleepForDay(
+                            entries,
+                            week.addDays(i),
+                            ready.clock,
+                            ready.settings,
+                          ),
+                          gotVitaminD:
+                              vitaminD?.contains(week.addDays(i)) ?? false,
                         ),
-                        gotVitaminD:
-                            vitaminD?.contains(week.addDays(i)) ?? false,
-                      ),
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -229,7 +232,15 @@ class _WeekCards extends StatelessWidget {
 typedef _DayStats = ({Totals totals, Duration sleep, bool gotVitaminD});
 
 class _DayCard extends StatelessWidget {
-  const _DayCard({required this.ready, required this.day, required this.stats});
+  const _DayCard({
+    required this.minHeight,
+    required this.ready,
+    required this.day,
+    required this.stats,
+  });
+
+  /// Fills the page on days with little to show.
+  final double minHeight;
 
   final Ready ready;
   final CalendarDay day;
@@ -241,6 +252,7 @@ class _DayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isToday = day == ready.clock.today;
     return Container(
+      constraints: BoxConstraints(minHeight: minHeight),
       padding: const EdgeInsets.all(14),
       decoration: context.colors.cardBox.copyWith(
         border: Border.all(
