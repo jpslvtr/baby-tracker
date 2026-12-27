@@ -1,0 +1,216 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../app_state.dart';
+import '../models/family_settings.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/controls.dart';
+import '../widgets/settings_form.dart';
+import 'account_actions.dart';
+import 'add_tab.dart';
+import 'export_page.dart';
+import 'licenses_page.dart';
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({super.key});
+
+  Future<void> _invite(BuildContext context, Ready ready) {
+    final creating = context.read<AppState>().store.createInvite(
+      ready.user,
+      ready.family,
+    );
+    return showDialog<void>(
+      context: context,
+      builder: (context) => FutureBuilder(
+        future: creating,
+        builder: (context, snapshot) {
+          final code = snapshot.data;
+          return AlertDialog(
+            title: const Text('Invite code'),
+            content: code == null
+                ? Text(
+                    snapshot.hasError
+                        ? 'Could not create a code. Check your connection.'
+                        : 'Creating a code...',
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SelectableText(
+                        code,
+                        style: const TextStyle(fontSize: 28, letterSpacing: 4),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Anyone with this code can see and change your '
+                        'family\'s entries. It works for 7 days.',
+                      ),
+                    ],
+                  ),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  if (code != null) {
+                    await Clipboard.setData(ClipboardData(text: code));
+                  }
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: Text(code == null ? 'Close' : 'Copy and close'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _leave(BuildContext context, Ready ready) async {
+    final state = context.read<AppState>();
+    final agreed = await confirm(
+      context,
+      title: 'Leave this family?',
+      message:
+          'You will need a new invite code to come back. If nobody else is '
+          'in this family, its entries are deleted for good.',
+      action: 'Leave',
+    );
+    if (!agreed || !context.mounted) return;
+    await attempt(
+      context,
+      () => state.leaveFamily(ready.user, ready.family),
+      failure: 'Could not leave. Check your connection and try again.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final stage = state.stage;
+    if (stage is! Ready) {
+      // Signed out, deleted, or lost access while this page was open.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
+      });
+      return const Scaffold();
+    }
+    return PopScope(
+      // Leaving in the middle of typing still saves what was typed.
+      onPopInvokedWithResult: (_, _) =>
+          FocusManager.instance.primaryFocus?.unfocus(),
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Settings')),
+        body: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Section(
+                  title: 'Appearance on This Phone',
+                  padding: const EdgeInsets.all(12),
+                  child: Segmented<ThemeMode>(
+                    value: state.themeMode,
+                    options: const {
+                      ThemeMode.system: 'System',
+                      ThemeMode.light: 'Light',
+                      ThemeMode.dark: 'Dark',
+                    },
+                    onChanged: state.setThemeMode,
+                  ),
+                ),
+                Section.rows(
+                  title: 'Weeks',
+                  note:
+                      'On this phone, each week runs ${state.weekStart.label} '
+                      'to ${state.weekStart.previous.label}.',
+                  rows: [
+                    SettingRow.choice<Weekday>(
+                      context,
+                      'Start On',
+                      value: state.weekStart,
+                      options: {
+                        for (final day in Weekday.values) day: day.label,
+                      },
+                      onChanged: state.setWeekStart,
+                    ),
+                  ],
+                ),
+                SettingsForm.edit(
+                  saved: stage.settings,
+                  onChanged: (settings) => saveInBackground(
+                    context,
+                    state.store.saveSettings(stage.family, settings),
+                  ),
+                ),
+                Section.rows(
+                  title: 'Account',
+                  note:
+                      'Signed in as ${stage.user.email ?? 'a private account'}',
+                  rows: [
+                    SettingRow(
+                      'Invite a family member',
+                      onTap: () => _invite(context, stage),
+                    ),
+                    SettingRow(
+                      'Export entries',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => ExportPage(ready: stage),
+                        ),
+                      ),
+                    ),
+                    SettingRow('Sign out', onTap: state.auth.signOut),
+                    if (!stage.family.isWebsite)
+                      SettingRow(
+                        'Leave this family',
+                        onTap: () => _leave(context, stage),
+                      ),
+                    SettingRow(
+                      'Delete account',
+                      color: context.colors.error,
+                      onTap: () =>
+                          deleteAccount(context, stage.user, stage.family),
+                    ),
+                  ],
+                ),
+                Section.rows(
+                  title: 'About',
+                  rows: [
+                    SettingRow(
+                      'Help',
+                      onTap: () => openPage(context, 'support'),
+                    ),
+                    SettingRow(
+                      'Privacy policy',
+                      onTap: () => openPage(context, 'privacy'),
+                    ),
+                    SettingRow(
+                      'Licenses',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const LicensesPage(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

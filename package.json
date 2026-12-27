@@ -1,5 +1,5 @@
 {
-    "name": "baby-tracker",
+    "name": "burp-log",
     "version": "1.0.0",
     "description": "Baby tracker for diapers, bottles, sleep and more, backed by your own Firebase project",
     "license": "MIT",
@@ -11,12 +11,14 @@
         "build": "tsc && vite build",
         "preview": "vite preview",
         "deploy": "npm run build && gh-pages -d dist --nojekyll --no-history -m \"publish site\"",
-        "deploy:firestore": "npx --yes firebase-tools@15 deploy --only firestore"
+        "deploy:firestore": "npx --yes firebase-tools@15 deploy --only firestore",
+        "test:rules": "npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-burp-log \"node --test tools/rules.test.mjs\""
     },
     "dependencies": {
         "firebase": "^13.1.0"
     },
     "devDependencies": {
+        "@firebase/rules-unit-testing": "^6.0.0",
         "gh-pages": "^6.3.0",
         "typescript": "^5.3.3",
         "vite": "^8.3.5"
