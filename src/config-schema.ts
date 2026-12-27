@@ -27,6 +27,8 @@ export interface TrackerConfig {
     basePath: string;
     firebase: FirebaseWebConfig;
     allowedEmails: string[];
+    // Whether firestore.rules also lets iOS app users keep their own families.
+    iosApp: boolean;
     birthDate: string;
     timeZone: string;
     defaultUnit: 'oz' | 'ml';
@@ -44,7 +46,7 @@ export interface TrackerConfig {
 
 // What gets built into the site. The email list stays out: the published
 // code is public, and firestore.rules is what enforces access.
-export type ClientConfig = Omit<TrackerConfig, 'allowedEmails'>;
+export type ClientConfig = Omit<TrackerConfig, 'allowedEmails' | 'iosApp'>;
 
 class ConfigError extends Error {
     constructor(path: string, problem: string) {
@@ -192,6 +194,8 @@ export function parseConfig(raw: unknown): TrackerConfig {
         basePath,
         firebase,
         allowedEmails,
+        // Missing in settings saved before the iOS app existed.
+        iosApp: root.iosApp === undefined ? false : bool(root, 'iosApp', 'config'),
         birthDate: isoDate(root, 'birthDate', 'config'),
         timeZone,
         defaultUnit,

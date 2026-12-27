@@ -1,4 +1,4 @@
-# Baby Tracker
+# Burp Log
 
 A small web app for logging a baby's diapers, bottles, sleep and more. Each family runs its own copy on a free Firebase project and GitHub Pages, so your data stays in your own account.
 
@@ -154,12 +154,54 @@ Removing a brand from the list keeps it on old entries, so editing an old bottle
 
 These show three projected times after the last bottle or pump, using the interval from setup. Once a feed or pump is overdue, the projections count from now.
 
+## iOS app
+
+The `app` folder has an iPhone app, written in Flutter, with the same tracking. It works in two ways:
+
+- The accounts on your list, and anyone they invite in the app, see the website's entries. Changes show up on both. The app asks for its settings the first time, since it cannot read `tracker.config.json`.
+- Anyone else can start their own family in the app and invite others with a code. Families cannot see each other or the website's data. This is off by default. Turn it on with setup option `5`, then run `npm run deploy:firestore`.
+
+It also has widgets, on iOS 17 and later, that show the time since anything you track. To choose what one shows, touch and hold it and tap Edit Widget. On the Lock Screen, tap it while customizing.
+
+- Home Screen: small shows one thing, and medium shows up to six.
+- Lock Screen: the round one and the line above the clock show one thing, and the wide one shows up to three.
+
+Widgets update when the app does, and check for other people's entries about every 30 minutes.
+
+The app's Data tab has two views. Week scrolls through every day since birth, and Entries has the filters, totals and list. Settings has the day each week starts on, which applies to that phone only, and Export entries, which saves or sends a JSON file.
+
+In the app, each feature is on or off, diapers included. Turning one off hides it from the Add tab and keeps past entries, like `archived` on the website.
+
+To build your own copy you need a Mac with Xcode, [Flutter](https://docs.flutter.dev/get-started) and an Apple Developer account:
+
+1. Change `com.park.babytracker` to your own bundle ID in `app/ios/Runner.xcodeproj`, both `.entitlements` files and `app/ios/Shared/TimeSinceStore.swift`. The widget's ID and app group are based on it.
+2. In Firebase, add an iOS app with that bundle ID and save its `GoogleService-Info.plist` in `app/ios/Runner`.
+3. Under Authentication > Sign-in method, turn on Google and Apple. For Apple, add a Sign in with Apple key from your developer account, which the app needs to delete accounts fully.
+4. Create `app/ios/Flutter/Secrets.xcconfig`. The two Google values are in the plist:
+
+   ```
+   DEVELOPMENT_TEAM=YOUR-TEAM-ID
+   GOOGLE_CLIENT_ID=the CLIENT_ID value
+   GOOGLE_REVERSED_CLIENT_ID=the REVERSED_CLIENT_ID value
+   ```
+
+5. Run it:
+
+   ```bash
+   cd app && flutter run
+   ```
+
+Both files are gitignored.
+
 ## Your data
 
 The data lives in your Firestore database:
 - `entries`: one document per diaper, bottle, pump, solids or sleep entry
 - `vitaminD`: one document per day
 - `meta/lastChange`: updated on every change so other phones know to refresh
+- `meta/settings`: the iOS app's settings for your family
+- `families` and `users`: other families in the iOS app, if you allow them
+- `invites` and `guests`: invite codes, and the people who joined your family with one. To remove someone, delete their document in `guests`. Its name is their user ID, which Firebase lists under Authentication. Delete any codes in `invites` too, since each works for 7 days.
 
 Your settings live in `tracker.config.json`, `firestore.rules` and `.firebaserc`. All three are gitignored.
 
@@ -190,6 +232,20 @@ Your settings are gitignored, so updates never overwrite them.
 ## Code
 
 The app uses TypeScript and Vite without a framework. `src/main.ts` starts the app, `src/config-schema.ts` defines and checks `tracker.config.json`, and `tools/setup.mjs` is the setup script. `npm run build` type-checks and builds.
+
+`tools/rules.mjs` writes the access rules. `npm run test:rules` tests them on your computer, which needs Java.
+
+The iOS app is in `app/lib`. Run `flutter test` there for its unit tests. The end-to-end test uses local Firebase emulators, with iOS app sign-ups turned on in setup. Start them in one terminal:
+
+```bash
+npx firebase-tools@15 emulators:start --only auth,firestore
+```
+
+Then run the test from `app` in another:
+
+```bash
+flutter test integration_test --dart-define=EMULATOR=true
+```
 
 ## License
 
