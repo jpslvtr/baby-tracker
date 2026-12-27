@@ -1,4 +1,4 @@
-# Burp Log
+# Burp Log: Track Baby's Day
 
 A small web app for logging a baby's diapers, bottles, sleep and more. Each family runs its own copy on a free Firebase project and GitHub Pages, so your data stays in your own account.
 
@@ -92,7 +92,12 @@ Open `http://localhost:5173/baby-tracker/` (use your repository name) and sign i
 npm run deploy
 ```
 
-The first time, go to your repository's Settings > Pages and set the source to the `gh-pages` branch, root folder. The site will be at `https://YOUR-USERNAME.github.io/baby-tracker/`. On a phone, open it and use Add to Home Screen.
+This saves your settings as an encrypted repository secret, and GitHub builds the site with them. Before the first time:
+
+1. In your repository's Settings > Pages, set the source to GitHub Actions.
+2. Install the [GitHub CLI](https://cli.github.com) and sign in with `gh auth login`.
+
+After that, code changes publish when you push them to `main`. Run `npm run deploy` again when you change your settings. The site will be at `https://YOUR-USERNAME.github.io/baby-tracker/`. On a phone, open it and use Add to Home Screen.
 
 ## Changing settings later
 
@@ -226,14 +231,14 @@ git pull https://github.com/jpslvtr/baby-tracker.git main
 ```
 
 ```bash
-npm install && npm run deploy
+npm install && git push
 ```
 
 Your settings are gitignored, so updates never overwrite them.
 
 ## Code
 
-The app uses TypeScript and Vite without a framework. `src/main.ts` starts the app, `src/config-schema.ts` defines and checks `tracker.config.json`, and `tools/setup.mjs` is the setup script. `npm run build` type-checks and builds.
+The app uses TypeScript and Vite without a framework. `src/main.ts` starts the app, `src/config-schema.ts` defines and checks `tracker.config.json`, and `tools/setup.mjs` is the setup script. `npm run build` type-checks and builds, and `npm test` runs the website's tests with `tools/example.config.json`.
 
 `tools/rules.mjs` writes the access rules. `npm run test:rules` tests them on your computer, which needs Java.
 
@@ -248,6 +253,8 @@ Then run the test from `app` in another:
 ```bash
 flutter test integration_test --dart-define=EMULATOR=true
 ```
+
+Every pull request runs all of these tests on GitHub, and the widget tests in `app/ios/RunnerTests`.
 
 ## License
 

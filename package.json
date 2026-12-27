@@ -1,7 +1,7 @@
 {
     "name": "burp-log",
     "version": "1.0.0",
-    "description": "Baby tracker for diapers, bottles, sleep and more, backed by your own Firebase project",
+    "description": "Log diapers, bottles, sleep and more in your own Firebase project",
     "license": "MIT",
     "private": true,
     "type": "module",
@@ -10,8 +10,9 @@
         "dev": "vite",
         "build": "tsc && vite build",
         "preview": "vite preview",
-        "deploy": "npm run build && gh-pages -d dist --nojekyll --no-history -m \"publish site\"",
+        "deploy": "gh secret set TRACKER_CONFIG < tracker.config.json && gh workflow run pages.yml",
         "deploy:firestore": "npx --yes firebase-tools@15 deploy --only firestore",
+        "test": "vitest run",
         "test:rules": "npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-burp-log \"node --test tools/rules.test.mjs\""
     },
     "dependencies": {
@@ -19,9 +20,9 @@
     },
     "devDependencies": {
         "@firebase/rules-unit-testing": "^6.0.0",
-        "gh-pages": "^6.3.0",
         "typescript": "^5.3.3",
-        "vite": "^8.3.5"
+        "vite": "^8.3.5",
+        "vitest": "^5.1.2"
     },
     "overrides": {
         "@grpc/grpc-js": "^1.13.6"

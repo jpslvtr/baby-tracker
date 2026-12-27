@@ -355,7 +355,7 @@ function save(config, previous) {
     console.log('\nNext:');
     if (rulesChanged) console.log('  npm run deploy:firestore   (upload the access rules and indexes)');
     console.log('  npm run dev                (try it at http://localhost:5173' + config.basePath + ')');
-    console.log('  npm run deploy             (publish to GitHub Pages)');
+    console.log('  npm run deploy             (send the settings to GitHub and publish)');
     console.log('\nTo turn features on or off later: npm run setup, choose 1 (Features), then npm run deploy.');
 }
 
