@@ -17,10 +17,12 @@ class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
   Future<void> _invite(BuildContext context, Ready ready) {
-    final creating = context.read<AppState>().store.createInvite(
-      ready.user,
-      ready.family,
-    );
+    // Without a connection, saving the code would wait forever.
+    final creating = context
+        .read<AppState>()
+        .store
+        .createInvite(ready.user, ready.family)
+        .timeout(const Duration(seconds: 10));
     return showDialog<void>(
       context: context,
       builder: (context) => FutureBuilder(
@@ -29,35 +31,55 @@ class SettingsPage extends StatelessWidget {
           final code = snapshot.data;
           return AlertDialog(
             title: const Text('Invite code'),
-            content: code == null
-                ? Text(
-                    snapshot.hasError
-                        ? 'Could not create a code. Check your connection.'
-                        : 'Creating a code...',
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SelectableText(
-                        code,
-                        style: const TextStyle(fontSize: 28, letterSpacing: 4),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Anyone with this code can see and change your '
-                        'family\'s entries. It works for 7 days.',
-                      ),
-                    ],
+            // The same size with or without the code, so that the window does
+            // not jump when the code arrives.
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: 40,
+                  child: Center(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: switch (code) {
+                        final code? => SelectableText(
+                          code,
+                          style: const TextStyle(
+                            fontSize: 28,
+                            letterSpacing: 4,
+                          ),
+                        ),
+                        null when snapshot.hasError => const Text(
+                          'Could not create a code.',
+                        ),
+                        null => const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      },
+                    ),
                   ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  snapshot.hasError
+                      ? 'Check your connection and try again.'
+                      : 'Anyone with this code can see and change your '
+                            'family\'s entries. It works for 7 days.',
+                ),
+              ],
+            ),
             actions: [
               TextButton(
-                onPressed: () async {
-                  if (code != null) {
-                    await Clipboard.setData(ClipboardData(text: code));
-                  }
-                  if (context.mounted) Navigator.pop(context);
-                },
-                child: Text(code == null ? 'Close' : 'Copy and close'),
+                onPressed: snapshot.connectionState != ConnectionState.done
+                    ? null
+                    : () async {
+                        if (code != null) {
+                          await Clipboard.setData(ClipboardData(text: code));
+                        }
+                        if (context.mounted) Navigator.pop(context);
+                      },
+                child: Text(snapshot.hasError ? 'Close' : 'Copy and close'),
               ),
             ],
           );
