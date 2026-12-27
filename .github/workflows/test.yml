@@ -65,5 +65,7 @@ jobs:
       - name: Test the widgets
         working-directory: app/ios
         run: |
+          # The app test leaves the build aimed at a file that is now gone.
+          flutter build ios --simulator --debug --config-only
           xcodebuild test -quiet -workspace Runner.xcworkspace -scheme Runner \
             -only-testing:RunnerTests -destination "id=$PHONE"
