@@ -65,25 +65,25 @@ function isPoo(data: any): boolean {
     return data.type === 'Diaper' && (data.diaperType === 'Poo' || data.diaperType === 'Mixed');
 }
 
-function entryDetails(data: any): { typeDisplay: string; detailsHTML: string; backgroundColor: string } {
+function entryDetails(data: any): { typeDisplay: string; details: string[]; backgroundColor: string } {
     if (data.type === 'Feed') {
-        return { typeDisplay: `Bottle - ${data.subType}`, detailsHTML: `<div class="timeline-entry-details">Amount: ${formatBothUnits(data.amount, data.unit)}</div>`, backgroundColor: '#22323f' };
+        return { typeDisplay: `Bottle - ${data.subType}`, details: [`Amount: ${formatBothUnits(data.amount, data.unit)}`], backgroundColor: '#22323f' };
     }
     if (data.type === 'Breast Feed') {
-        return { typeDisplay: 'Breast Feed', detailsHTML: '', backgroundColor: '#22323f' };
+        return { typeDisplay: 'Breast Feed', details: [], backgroundColor: '#22323f' };
     }
     if (data.type === 'Diaper') {
-        return { typeDisplay: 'Diaper', detailsHTML: `<div class="timeline-entry-details">Type: ${data.diaperType}</div>`, backgroundColor: '#3a2c20' };
+        return { typeDisplay: 'Diaper', details: [`Type: ${data.diaperType}`], backgroundColor: '#3a2c20' };
     }
     if (data.type === 'Pump') {
-        return { typeDisplay: 'Pump', detailsHTML: `<div class="timeline-entry-details">Amount: ${formatBothUnits(data.amount, data.unit)}</div>`, backgroundColor: '#2e2740' };
+        return { typeDisplay: 'Pump', details: [`Amount: ${formatBothUnits(data.amount, data.unit)}`], backgroundColor: '#2e2740' };
     }
     if (data.type === 'Solids') {
-        return { typeDisplay: 'Solids', detailsHTML: '', backgroundColor: '#38301f' };
+        return { typeDisplay: 'Solids', details: [], backgroundColor: '#38301f' };
     }
     if (data.type === 'Sleep') {
         if (!data.endTime) {
-            return { typeDisplay: 'Sleep', detailsHTML: `<div class="timeline-entry-details">In progress</div>`, backgroundColor: '#213425' };
+            return { typeDisplay: 'Sleep', details: ['In progress'], backgroundColor: '#213425' };
         }
         const sleepStart = data.startTime.toDate();
         const sleepEnd = data.endTime.toDate();
@@ -92,11 +92,19 @@ function entryDetails(data: any): { typeDisplay: string; detailsHTML: string; ba
         const durationMins = Math.floor((durationMs % (1000 * 60 * 60)) / (1000 * 60));
         return {
             typeDisplay: 'Sleep',
-            detailsHTML: `<div class="timeline-entry-details">Duration: ${durationHrs}h ${durationMins}m</div><div class="timeline-entry-details">End: ${formatDisplayDateTime(sleepEnd)}</div>`,
+            details: [`Duration: ${durationHrs}h ${durationMins}m`, `End: ${formatDisplayDateTime(sleepEnd)}`],
             backgroundColor: '#213425'
         };
     }
-    return { typeDisplay: data.type, detailsHTML: '', backgroundColor: '' };
+    return { typeDisplay: data.type, details: [], backgroundColor: '' };
+}
+
+// Entries hold text that people typed, so it goes in as text, never as HTML.
+function textElement(tag: 'div' | 'span' | 'button', className: string, text: string): HTMLElement {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
 }
 
 function timeSincePooDiv(hoursSince: number): HTMLDivElement {
@@ -260,38 +268,43 @@ async function renderTimeline(source: ReadSource): Promise<void> {
             const entry = document.createElement('div');
             entry.className = 'timeline-entry';
 
-            const { typeDisplay, detailsHTML, backgroundColor } = entryDetails(data);
+            const { typeDisplay, details, backgroundColor } = entryDetails(data);
             entry.style.backgroundColor = backgroundColor;
 
-            const notesHTML = data.notes ? `<div class="timeline-entry-notes">${data.notes.replace(/\n/g, '<br>')}</div>` : '';
+            const header = document.createElement('div');
+            header.className = 'timeline-entry-header';
+            header.append(
+                textElement('span', 'timeline-entry-type', typeDisplay),
+                textElement('span', 'timeline-entry-time', formatDisplayDateTime(startTime))
+            );
+            entry.append(header, ...details.map(line => textElement('div', 'timeline-entry-details', line)));
 
-            entry.innerHTML = `
-                <div class="timeline-entry-header">
-                    <span class="timeline-entry-type">${typeDisplay}</span>
-                    <span class="timeline-entry-time">${formatDisplayDateTime(startTime)}</span>
-                </div>
-                ${detailsHTML}
-                ${notesHTML}
-                <div class="timeline-entry-actions">
-                    <button class="edit-button" data-id="${docId}">Edit</button>
-                    <button class="delete-button" data-id="${docId}">Delete</button>
-                </div>
-            `;
+            if (data.notes) {
+                const notes = textElement('div', 'timeline-entry-notes', data.notes);
+                notes.style.whiteSpace = 'pre-line';
+                entry.append(notes);
+            }
 
             if (isPoo(data)) {
                 const currentTime = startTime.getTime();
                 const currentIndex = allPooTimes.findIndex(t => t === currentTime);
                 if (currentIndex >= 0 && currentIndex < allPooTimes.length - 1) {
                     const hoursSince = (currentTime - allPooTimes[currentIndex + 1]) / (1000 * 60 * 60);
-                    entry.insertBefore(timeSincePooDiv(hoursSince), entry.querySelector('.timeline-entry-actions'));
+                    entry.append(timeSincePooDiv(hoursSince));
                 } else if (currentIndex >= 0) {
                     entry.dataset.needsPriorPoo = 'true';
                     entry.dataset.pooTime = String(currentTime);
                 }
             }
 
-            (entry.querySelector('.edit-button') as HTMLButtonElement).addEventListener('click', () => openEditModal(docId, data));
-            (entry.querySelector('.delete-button') as HTMLButtonElement).addEventListener('click', () => deleteEntry(docId));
+            const editButton = textElement('button', 'edit-button', 'Edit');
+            editButton.addEventListener('click', () => openEditModal(docId, data));
+            const deleteButton = textElement('button', 'delete-button', 'Delete');
+            deleteButton.addEventListener('click', () => deleteEntry(docId));
+            const actions = document.createElement('div');
+            actions.className = 'timeline-entry-actions';
+            actions.append(editButton, deleteButton);
+            entry.append(actions);
 
             fragment.appendChild(entry);
         });
