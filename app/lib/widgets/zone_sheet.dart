@@ -1,9 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../services/family_clock.dart';
+import '../services/places.dart';
 import '../services/zone_search.dart';
 import '../theme.dart';
 import 'controls.dart';
@@ -31,79 +29,33 @@ class _ZoneSheet extends StatefulWidget {
 
 class _ZoneSheetState extends State<_ZoneSheet> {
   late List<String> _zones = [?widget.selected];
-  List<Place> _places = const [];
-
-  /// Says why nothing is listed.
-  String? _note;
+  List<Place> _found = const [];
+  Places? _places;
   String _typed = '';
-  Timer? _pause;
 
   @override
-  void dispose() {
-    _pause?.cancel();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _load();
   }
 
-  void _show(
-    List<String> zones, {
-    List<Place> places = const [],
-    String? note,
-  }) => setState(() {
-    _zones = zones;
-    _places = places;
-    _note = zones.isEmpty && places.isEmpty ? note : null;
+  Future<void> _load() async {
+    _places = await Places.onThisPhone;
+    if (mounted) _search(_typed);
+  }
+
+  void _search(String text) => setState(() {
+    _typed = text.trim();
+    _zones = _typed.isEmpty ? [?widget.selected] : knownZones(_typed);
+    _found = _places?.find(_typed) ?? const [];
   });
 
-  Future<void> _search(String text) async {
-    _pause?.cancel();
-    final typed = _typed = text.trim();
-    if (typed.isEmpty) return _show([?widget.selected]);
-    final known = knownZones(typed);
-    if (!isPlaceSearch(typed)) {
-      return _show(known, note: 'No time zones found.');
-    }
-    // The last places stay until the next arrive, so the list does not flash.
-    _show(known, places: _places, note: 'Searching...');
-    try {
-      final places = await placesLike(typed);
-      if (!mounted || typed != _typed) return;
-      _show(known, places: places, note: 'No time zones found.');
-      // Apple limits these to about 50 a minute, so they wait for a pause.
-      _pause = Timer(
-        const Duration(milliseconds: 400),
-        () => places.forEach(_loadZones),
-      );
-    } on PlatformException {
-      if (!mounted || typed != _typed) return;
-      _show(
-        onePerName([...known, ...zonesOfBigCities(typed)]),
-        note: 'Could not look up that place. Check your connection.',
-      );
-    }
-  }
-
-  Future<void> _loadZones(Place place) async {
-    try {
-      await zonesOf(place);
-      if (mounted) setState(() {});
-    } on PlatformException {
-      // The place still shows, and tapping it tries again.
-    }
-  }
-
-  Future<void> _pickPlace(Place place) async {
-    _pause?.cancel();
-    final typed = _typed;
-    var zones = const <String>[];
-    var note = 'That place has no time zone.';
-    try {
-      zones = await zonesOf(place);
-    } on PlatformException {
-      note = 'Could not look up that place. Please try again.';
-    }
-    if (!mounted || typed != _typed) return;
+  void _pickPlace(List<String> zones) {
     if (zones.length == 1) return Navigator.pop(context, zones.single);
-    _show(zones, note: note);
+    setState(() {
+      _zones = zones;
+      _found = const [];
+    });
   }
 
   @override
@@ -127,12 +79,11 @@ class _ZoneSheetState extends State<_ZoneSheet> {
                   onChanged: _search,
                 ),
               ),
-              if (_note case final note?)
+              if (_places != null && _zones.isEmpty && _found.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
-                    note,
-                    textAlign: TextAlign.center,
+                    'No time zones found.',
                     style: TextStyle(color: context.colors.mutedText),
                   ),
                 ),
@@ -149,7 +100,7 @@ class _ZoneSheetState extends State<_ZoneSheet> {
                             zoneName(zone) == zoneName(selected),
                         onTap: () => Navigator.pop(context, zone),
                       ),
-                    for (final place in _places) _placeRow(place),
+                    for (final place in _found) _placeRow(place),
                   ],
                 ),
               ),
@@ -161,21 +112,20 @@ class _ZoneSheetState extends State<_ZoneSheet> {
   }
 
   Widget _placeRow(Place place) {
-    final zones = knownZonesOf(place);
-    return _ResultRow(
-      [place.title, if (place.subtitle.isNotEmpty) place.subtitle].join(', '),
-      detail: switch (zones) {
-        null => '',
-        [] => 'No time zone',
-        [final zone] => '${zoneName(zone)}, ${zoneDetail(zone)}',
-        _ => '${zones.length} time zones',
-      },
-      time: switch (zones) {
-        [final zone] => _timeIn(zone),
-        _ => null,
-      },
-      onTap: () => _pickPlace(place),
-    );
+    final zones = onePerName(place.zones);
+    return switch (zones) {
+      [final zone] => _ResultRow(
+        place.label,
+        detail: '${zoneName(zone)}, ${zoneDetail(zone)}',
+        time: _timeIn(zone),
+        onTap: () => _pickPlace(zones),
+      ),
+      _ => _ResultRow(
+        place.label,
+        detail: '${zones.length} time zones',
+        onTap: () => _pickPlace(zones),
+      ),
+    };
   }
 
   /// The time there now, with the weekday when it is not the same day here.
@@ -192,7 +142,7 @@ class _ResultRow extends StatelessWidget {
   const _ResultRow(
     this.title, {
     required this.detail,
-    required this.time,
+    this.time,
     this.isPicked = false,
     required this.onTap,
   });

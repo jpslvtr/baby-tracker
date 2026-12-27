@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
 
+const _geoNames = 'geonames';
+
 /// What the app is built on, by the names people know.
 const _main = {
   'Charts': 'fl_chart',
@@ -11,12 +13,20 @@ const _main = {
   'Firebase Firestore': 'cloud_firestore',
   'Flutter': 'flutter',
   'Google Sign-In': 'google_sign_in',
+  'Place Names': _geoNames,
   'Sign in with Apple': 'sign_in_with_apple',
 };
 
 /// The license texts for each package.
 Future<Map<String, List<String>>> _loadLicenses() async {
-  final byPackage = <String, List<String>>{};
+  final byPackage = {
+    _geoNames: [
+      'The places in the time zone search come from GeoNames, '
+          'https://www.geonames.org, under the Creative Commons Attribution '
+          '4.0 License, https://creativecommons.org/licenses/by/4.0/. They '
+          'were shortened and put in a new format.',
+    ],
+  };
   await for (final license in LicenseRegistry.licenses) {
     final text = license.paragraphs.map((part) => part.text).join('\n\n');
     for (final package in license.packages) {
@@ -54,7 +64,8 @@ class _LicensesPageState extends State<LicensesPage> {
           padding: const EdgeInsets.all(16),
           children: [
             Section.rows(
-              note: 'Burp Log is built with this open source software.',
+              note:
+                  'Burp Log is built with this open source software and data.',
               rows: [
                 for (final MapEntry(key: name, value: package) in _main.entries)
                   SettingRow(

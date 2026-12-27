@@ -20,14 +20,12 @@ const rows = readFileSync('/usr/share/zoneinfo/zone.tab', 'utf8').split('\n')
     .sort(([a], [b]) => (b === 'US') - (a === 'US'));
 
 const byName = new Map([['Coordinated Universal Time', ['Etc/UTC']]]);
-const byCountry = new Map();
 for (const [country, , id] of rows) {
     const name = nameOf(id);
     // A few names cover places whose clocks differ, such as Lisbon and Casablanca.
     const isShared = byName.has(name) && clockOf(byName.get(name)[0]) !== clockOf(id);
     const city = id.split('/').at(-1).replaceAll('_', ' ');
     add(byName, name.startsWith('GMT') || isShared ? `${city} Time` : name, id);
-    add(byCountry, country, id);
 }
 
 const entries = map => [...map].map(([key, ids]) => `  ${quote(key)}: ${list(ids)},\n`).join('');
@@ -35,8 +33,4 @@ process.stdout.write(`// Written by tools/zone-names.mjs. Do not edit by hand.
 
 const zonesByName = <String, List<String>>{
 ${entries(byName)}};
-
-/// Only countries with more than one zone, by their two-letter code.
-const zonesByCountry = <String, List<String>>{
-${entries([...byCountry].filter(([, ids]) => ids.length > 1))}};
 `);

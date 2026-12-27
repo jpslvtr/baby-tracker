@@ -1,6 +1,5 @@
 import FirebaseAuth
 import Flutter
-import MapKit
 import UIKit
 import WidgetKit
 
@@ -25,89 +24,6 @@ import WidgetKit
           shareFile(call, from: registrar.viewController, result)
         }
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Places") {
-      FlutterMethodChannel(name: "burplog/places", binaryMessenger: registrar.messenger())
-        .setMethodCallHandler(PlaceSearch.shared.handle)
-    }
-  }
-}
-
-/// Finds places from the first letters of their names, and their time zones.
-/// This does not use the phone's location, so it needs no permission.
-private final class PlaceSearch: NSObject, MKLocalSearchCompleterDelegate {
-  static let shared = PlaceSearch()
-
-  private let completer = MKLocalSearchCompleter()
-  private var waiting: FlutterResult?
-  private var suggested: [[String: String]: MKLocalSearchCompletion] = [:]
-
-  override init() {
-    super.init()
-    completer.delegate = self
-    completer.resultTypes = .address
-    if #available(iOS 18.0, *) {
-      completer.addressFilter = MKAddressFilter(
-        including: [.locality, .administrativeArea, .country, .postalCode])
-    }
-  }
-
-  func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-    switch (call.method, call.arguments) {
-    case ("suggest", let typed as String):
-      waiting?([])
-      waiting = nil
-      // It stays silent when asked the same thing twice.
-      if typed == completer.queryFragment, !completer.isSearching {
-        return result(suggestions())
-      }
-      waiting = result
-      completer.queryFragment = typed
-    case ("zone", let place as [String: String]):
-      guard let completion = suggested[place] else { return result(nil) }
-      findZone(of: completion, result)
-    default:
-      result(FlutterMethodNotImplemented)
-    }
-  }
-
-  func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
-    waiting?(suggestions())
-    waiting = nil
-  }
-
-  func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
-    waiting?(lookupFailed(error))
-    waiting = nil
-  }
-
-  private func suggestions() -> [[String: String]] {
-    completer.results.prefix(5).map { completion in
-      let place = ["title": completion.title, "subtitle": completion.subtitle]
-      suggested[place] = completion
-      return place
-    }
-  }
-
-  private func findZone(
-    of completion: MKLocalSearchCompletion, _ result: @escaping FlutterResult
-  ) {
-    MKLocalSearch(request: MKLocalSearch.Request(completion: completion)).start {
-      response, error in
-      if let error { return result(self.lookupFailed(error)) }
-      guard let item = response?.mapItems.first, let zone = item.timeZone else {
-        return result(nil)
-      }
-      var found = ["zone": zone.identifier]
-      let place = item.placemark
-      if place.administrativeArea == nil, place.locality == nil, place.postalCode == nil {
-        found["wholeCountry"] = place.isoCountryCode
-      }
-      result(found)
-    }
-  }
-
-  private func lookupFailed(_ error: Error) -> FlutterError {
-    FlutterError(code: "lookup-failed", message: "\(error)", details: nil)
   }
 }
 
