@@ -1,6 +1,6 @@
 import { collection, query, orderBy, where, Timestamp } from 'firebase/firestore';
 import { db, qDocs, ReadSource } from './firebase';
-import { config, birthDate, dayStartLabel, nightStartLabel } from './config';
+import { config, birthDate, nightStartLabel } from './config';
 import { nowInTZ, toTZDate, parseTZDateTime, formatDateForInput, getSleepDayBounds, sleepBetween, SleepSpan } from './time';
 import { convertToOz } from './units';
 
@@ -46,7 +46,7 @@ export function setDefaultGraphDates(): void {
     (document.getElementById('graph-end-date') as HTMLInputElement).value = formatDateForInput(nowInTZ());
 }
 
-const SLEEP_LABEL = `Sleep (hrs, ${nightStartLabel}-${dayStartLabel})`;
+const SLEEP_LABEL = `Sleep (hrs, ${nightStartLabel}-${nightStartLabel})`;
 
 const SERIES: Record<string, { label: string; color: string }> = {
     'bottle-breast-milk': { label: 'Bottle - Breast Milk', color: '#4CAF50' },
