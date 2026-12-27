@@ -76,7 +76,7 @@ npx firebase-tools@15 login
 npm run deploy:firestore
 ```
 
-This uploads rules that let only your listed accounts read or write, plus the indexes the app's queries need. The app can't load data until this is done. On a new project the indexes take a few minutes to build.
+This uploads rules that let only your listed accounts read or write, plus the indexes the app's queries need. The app cannot load data until this is done. On a new project the indexes take a few minutes to build.
 
 ### 5. Try it
 
@@ -124,7 +124,7 @@ You can turn on a feature you skipped during setup, or turn one off, at any time
 
 1. Choose `2` and enter the full list of Google accounts, separated by commas. Press Enter through the other questions to keep them.
 2. Press `s` to save.
-3. Upload the new access rules. You don't need to republish the site:
+3. Upload the new access rules. You do not need to republish the site:
 
    ```bash
    npm run deploy:firestore
@@ -153,7 +153,7 @@ Sleep uses two hours of the day, set in setup (defaults 7am and 7pm):
 
 ### Formula brands
 
-Removing a brand from the list keeps it on old entries, so editing an old bottle won't change its brand. "Other" is always available and adds no line to the notes.
+Removing a brand from the list keeps it on old entries, so editing an old bottle will not change its brand. "Other" is always available and adds no line to the notes.
 
 ### Next feed and pump times
 
@@ -218,9 +218,9 @@ Firebase's free tier covers a family's use.
 
 ## Troubleshooting
 
-- **"Sign-in isn't set up for ... yet"**: add the site's domain under Firebase Authentication > Settings > Authorized domains.
-- **"... doesn't have access"**: add the account with setup option `2`, then `npm run deploy:firestore`.
-- **"Failed to load"**: on a new project, wait a few minutes for the indexes to build. Otherwise check that `npm run deploy:firestore` ran for the right project.
+- "Sign-in isn't set up for ... yet": add the site's domain under Firebase Authentication > Settings > Authorized domains.
+- "... doesn't have access": add the account with setup option `2`, then `npm run deploy:firestore`.
+- "Failed to load": on a new project, wait a few minutes for the indexes to build. Otherwise check that `npm run deploy:firestore` ran for the right project.
 
 ## Getting updates
 
