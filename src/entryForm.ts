@@ -1,5 +1,5 @@
 import { collection, doc, getDocs, getDocsFromCache, query, orderBy, where, limit, Timestamp, writeBatch } from 'firebase/firestore';
-import { db, markChanged } from './firebase';
+import { db, markChanged, qDocs } from './firebase';
 import { config } from './config';
 import { nowInTZ, parseTZDateTime, formatDateTime, formatDisplayDateTime } from './time';
 import { defaultBrand, stripBrandLine } from './formula';
@@ -61,31 +61,35 @@ export function setDefaultUnits(): void {
 async function checkOngoingSleep(): Promise<void> {
     const submitButton = el<HTMLButtonElement>('submit-entry');
     const statusDiv = el<HTMLDivElement>('submit-status');
+    const newestSleep = query(
+        collection(db, 'entries'),
+        where('type', '==', 'Sleep'),
+        orderBy('startTime', 'desc'),
+        limit(1)
+    );
+    let isWarned = false;
 
-    try {
-        const q = query(
-            collection(db, 'entries'),
-            where('type', '==', 'Sleep'),
-            orderBy('startTime', 'desc'),
-            limit(1)
-        );
-        const snapshot = await getDocs(q);
-        // A fast submit can finish before this read; by then the form was
-        // cleared and the warning no longer applies.
-        if (el<HTMLSelectElement>('entry-type').value !== 'sleep') return;
+    // The saved copy answers at once, and the server then corrects it.
+    for (const source of ['cache', 'server'] as const) {
+        try {
+            const [sleep] = (await qDocs(newestSleep, source)).docs;
+            // A fast submit can finish before this read; by then the form was
+            // cleared and the warning no longer applies.
+            if (el<HTMLSelectElement>('entry-type').value !== 'sleep') return;
 
-        if (!snapshot.empty) {
-            const data = snapshot.docs[0].data();
-            if (!data.endTime) {
-                const startTime = data.startTime.toDate();
-                submitButton.style.display = 'none';
+            const isOngoing = sleep !== undefined && !sleep.data().endTime;
+            if (isOngoing) {
                 statusDiv.className = 'error';
-                statusDiv.textContent = `Sleep entry ongoing since ${formatDisplayDateTime(startTime)}. End that entry before adding a new one.`;
-                statusDiv.style.display = 'block';
+                statusDiv.textContent = `Sleep entry ongoing since ${formatDisplayDateTime(sleep.data().startTime.toDate())}. End that entry before adding a new one.`;
             }
+            if (isOngoing || isWarned) {
+                submitButton.style.display = isOngoing ? 'none' : 'block';
+                statusDiv.style.display = isOngoing ? 'block' : 'none';
+            }
+            isWarned = isOngoing;
+        } catch (error) {
+            console.error('Error checking ongoing sleep:', error);
         }
-    } catch (error) {
-        console.error('Error checking ongoing sleep:', error);
     }
 }
 

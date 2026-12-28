@@ -156,21 +156,6 @@ h1 {
     background-color: var(--panel);
 }
 
-.last-bottle-display {
-    background-color: var(--accent-bg);
-    border: 2px solid var(--accent);
-    padding: 15px;
-    margin-bottom: 20px;
-    border-radius: 4px;
-}
-
-.last-bottle-label {
-    font-weight: bold;
-    color: var(--fg);
-    margin-bottom: 5px;
-    font-size: 14px;
-}
-
 .last-bottle-value {
     font-size: 24px;
     color: var(--accent-light);
@@ -448,12 +433,6 @@ button:active {
     font-size: 13px;
 }
 
-.stat-line-small {
-    color: var(--fg2);
-    line-height: 1.4;
-    font-size: 12px;
-}
-
 .footer {
     text-align: center;
     margin-top: 30px;
@@ -617,15 +596,6 @@ button:active {
         min-width: unset;
     }
 
-    .last-bottle-display {
-        padding: 12px;
-        margin-bottom: 15px;
-    }
-
-    .last-bottle-label {
-        font-size: 13px;
-    }
-
     .last-bottle-value {
         font-size: 22px;
     }
@@ -783,11 +753,6 @@ button:active {
     .stat-line {
         font-size: 12px;
         line-height: 1.5;
-    }
-
-    .stat-line-small {
-        font-size: 11px;
-        line-height: 1.4;
     }
 
     .modal-content {
