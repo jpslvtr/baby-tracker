@@ -145,7 +145,6 @@ class _EntriesViewState extends State<EntriesView> {
     label,
     tone: from == _from && to == _to ? ButtonTone.selected : ButtonTone.plain,
     fontSize: 11,
-    padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
     onPressed: () => _showRange(from, to),
   );
 
@@ -451,7 +450,6 @@ class _EntryCard extends StatelessWidget {
                   child: AppButton(
                     label,
                     fontSize: 12,
-                    padding: const EdgeInsets.symmetric(vertical: 7),
                     onPressed: () => action(context),
                   ),
                 ),
