@@ -53,6 +53,7 @@ class AppButton extends StatefulWidget {
     this.tone = ButtonTone.plain,
     this.leading,
     this.fontSize = 15,
+    this.height = controlHeight,
   }) : icon = null;
 
   /// [label] is read aloud but not shown.
@@ -63,7 +64,8 @@ class AppButton extends StatefulWidget {
     required this.onPressed,
   }) : tone = ButtonTone.plain,
        leading = null,
-       fontSize = 15;
+       fontSize = 15,
+       height = controlHeight;
 
   final String label;
   final IconData? icon;
@@ -73,6 +75,9 @@ class AppButton extends StatefulWidget {
   final VoidCallback? onPressed;
   final ButtonTone tone;
   final double fontSize;
+
+  /// Grows if large text needs more.
+  final double height;
 
   @override
   State<AppButton> createState() => _AppButtonState();
@@ -105,7 +110,7 @@ class _AppButtonState extends State<AppButton> {
         onTapCancel: enabled ? () => _setPressed(false) : null,
         child: Container(
           alignment: Alignment.center,
-          constraints: const BoxConstraints(minHeight: controlHeight),
+          constraints: BoxConstraints(minHeight: widget.height),
           padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
           decoration: BoxDecoration(
             color: _pressed

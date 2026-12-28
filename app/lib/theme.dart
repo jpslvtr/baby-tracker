@@ -11,7 +11,8 @@ abstract final class EntryColors {
 
 const corners = BorderRadius.all(Radius.circular(12));
 
-/// Every button and field is this tall, unless large text needs more.
+/// Every button and field is this tall, except the two on the sign-in screen.
+/// Large text can make them taller.
 const controlHeight = 33.0;
 
 const cardCorners = BorderRadius.all(Radius.circular(20));
