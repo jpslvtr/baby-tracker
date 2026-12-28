@@ -17,8 +17,8 @@ Future<void> deleteAccount(
     context,
     title: 'Delete account?',
     message: family != null && family.isWebsite
-        ? 'This deletes your sign-in. Your family\'s entries stay on the '
-              'website. This cannot be undone.'
+        ? 'This deletes your sign-in. Your family keeps its entries. This '
+              'cannot be undone.'
         : 'This deletes your sign-in. If nobody else is in your family, it '
               'also deletes every entry. This cannot be undone.',
     action: 'Delete',

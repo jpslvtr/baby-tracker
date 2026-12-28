@@ -329,7 +329,7 @@ void main() {
     ]);
   });
 
-  test('entries keep the fields the website stores', () {
+  test('entries are stored with the fields that past ones have', () {
     final entry = BottleEntry(
       start: at(6, 1, 9),
       notes: 'Brand\nnote',

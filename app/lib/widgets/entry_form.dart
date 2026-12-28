@@ -114,8 +114,8 @@ class _EntryFormState extends State<EntryForm> {
     return _settings.brands.firstOrNull ?? _otherBrand;
   }
 
-  /// Older bottles without a brand field stay that way, so the website can
-  /// still read a brand from their notes that this app does not know.
+  /// Older bottles without a brand field stay that way, so that a brand in
+  /// their notes still counts once it is added to the family's list.
   String? get _brandToStore {
     final existing = widget.existing;
     final isUnknown =
@@ -215,7 +215,7 @@ class _EntryFormState extends State<EntryForm> {
 
     final id = widget.existing?.id ?? '';
     final notes = _notes.text.trim();
-    // The website reads the brand from the first line of the notes.
+    // The list of entries shows the brand as the first line of the notes.
     final brandNotes = _brand == _otherBrand ? notes : '$_brand\n$notes';
     widget.onSubmit(switch (widget.kind) {
       EntryKind.diaper => DiaperEntry(

@@ -47,7 +47,7 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Personal keys and team, like tracker.config.json for the website
+# Personal keys and team
 /ios/Flutter/Secrets.xcconfig
 /ios/Runner/GoogleService-Info.plist
 

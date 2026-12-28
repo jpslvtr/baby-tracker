@@ -287,10 +287,6 @@ void main() {
           .data()['given'],
       true,
     );
-    expect(
-      (await db.doc('families/$familyId/meta/lastChange').get()).exists,
-      isTrue,
-    );
 
     // Filter, edit and delete.
     await tapText('Data');

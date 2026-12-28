@@ -41,8 +41,7 @@ enum DiaperKind {
   bool get hasPoo => this != pee;
 }
 
-/// One logged event. The stored fields match the website's `entries` documents,
-/// so both can read and write the same data.
+/// One logged event. The names of its stored fields date from the website.
 sealed class Entry {
   const Entry({required this.id, required this.start, required this.notes});
 
@@ -140,7 +139,7 @@ class BottleEntry extends Entry {
   };
 }
 
-/// Read only: the website shows these, but no longer offers them.
+/// Past entries only. New ones are no longer offered.
 class BreastFeedEntry extends Entry {
   const BreastFeedEntry({
     super.id = '',
