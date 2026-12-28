@@ -1,4 +1,4 @@
-# Burp Log
+# Burp Log: Track Baby's Day
 
 A small web app for logging a baby's diapers, bottles, sleep and more. Each family runs its own copy on a free Firebase project and GitHub Pages, so your data stays in your own account.
 
@@ -76,7 +76,7 @@ npx firebase-tools@15 login
 npm run deploy:firestore
 ```
 
-This uploads rules that let only your listed accounts read or write, plus the indexes the app's queries need. The app can't load data until this is done. On a new project the indexes take a few minutes to build.
+This uploads rules that let only your listed accounts read or write, plus the indexes the app's queries need. The app cannot load data until this is done. On a new project the indexes take a few minutes to build.
 
 ### 5. Try it
 
@@ -92,7 +92,12 @@ Open `http://localhost:5173/baby-tracker/` (use your repository name) and sign i
 npm run deploy
 ```
 
-The first time, go to your repository's Settings > Pages and set the source to the `gh-pages` branch, root folder. The site will be at `https://YOUR-USERNAME.github.io/baby-tracker/`. On a phone, open it and use Add to Home Screen.
+This saves your settings as an encrypted repository secret, and GitHub builds the site with them. Before the first time:
+
+1. In your repository's Settings > Pages, set the source to GitHub Actions.
+2. Install the [GitHub CLI](https://cli.github.com) and sign in with `gh auth login`.
+
+After that, code changes publish when you push them to `main`. Run `npm run deploy` again when you change your settings. The site will be at `https://YOUR-USERNAME.github.io/baby-tracker/`. On a phone, open it and use Add to Home Screen.
 
 ## Changing settings later
 
@@ -119,7 +124,7 @@ You can turn on a feature you skipped during setup, or turn one off, at any time
 
 1. Choose `2` and enter the full list of Google accounts, separated by commas. Press Enter through the other questions to keep them.
 2. Press `s` to save.
-3. Upload the new access rules. You don't need to republish the site:
+3. Upload the new access rules. You do not need to republish the site:
 
    ```bash
    npm run deploy:firestore
@@ -148,7 +153,7 @@ Sleep uses two hours of the day, set in setup (defaults 7am and 7pm):
 
 ### Formula brands
 
-Removing a brand from the list keeps it on old entries, so editing an old bottle won't change its brand. "Other" is always available and adds no line to the notes.
+Removing a brand from the list keeps it on old entries, so editing an old bottle will not change its brand. "Other" is always available and adds no line to the notes.
 
 ### Next feed and pump times
 
@@ -213,9 +218,9 @@ Firebase's free tier covers a family's use.
 
 ## Troubleshooting
 
-- **"Sign-in isn't set up for ... yet"**: add the site's domain under Firebase Authentication > Settings > Authorized domains.
-- **"... doesn't have access"**: add the account with setup option `2`, then `npm run deploy:firestore`.
-- **"Failed to load"**: on a new project, wait a few minutes for the indexes to build. Otherwise check that `npm run deploy:firestore` ran for the right project.
+- "Sign-in isn't set up for ... yet": add the site's domain under Firebase Authentication > Settings > Authorized domains.
+- "... doesn't have access": add the account with setup option `2`, then `npm run deploy:firestore`.
+- "Failed to load": on a new project, wait a few minutes for the indexes to build. Otherwise check that `npm run deploy:firestore` ran for the right project.
 
 ## Getting updates
 
@@ -226,14 +231,14 @@ git pull https://github.com/jpslvtr/baby-tracker.git main
 ```
 
 ```bash
-npm install && npm run deploy
+npm install && git push
 ```
 
 Your settings are gitignored, so updates never overwrite them.
 
 ## Code
 
-The app uses TypeScript and Vite without a framework. `src/main.ts` starts the app, `src/config-schema.ts` defines and checks `tracker.config.json`, and `tools/setup.mjs` is the setup script. `npm run build` type-checks and builds.
+The app uses TypeScript and Vite without a framework. `src/main.ts` starts the app, `src/config-schema.ts` defines and checks `tracker.config.json`, and `tools/setup.mjs` is the setup script. `npm run build` type-checks and builds, and `npm test` runs the website's tests with `tools/example.config.json`.
 
 `tools/rules.mjs` writes the access rules. `npm run test:rules` tests them on your computer, which needs Java.
 
@@ -248,6 +253,8 @@ Then run the test from `app` in another:
 ```bash
 flutter test integration_test --dart-define=EMULATOR=true
 ```
+
+Every pull request runs all of these tests on GitHub, and the widget tests in `app/ios/RunnerTests`.
 
 ## License
 

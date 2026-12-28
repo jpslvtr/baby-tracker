@@ -227,6 +227,16 @@ void main() {
     await type('Amount', '4.5');
     await choose('Type', 'Brand B');
     await type('Notes', 'half asleep');
+    // The other parent logs the first sleep in days, and the form stays.
+    final nap = await entries.add({
+      'type': 'Sleep',
+      'startTime': Timestamp.now(),
+      'endTime': Timestamp.now(),
+      'notes': '',
+    });
+    await waitUntilGone(find.text('No sleep recorded'));
+    expect(find.text('half asleep'), findsOneWidget);
+    await nap.delete();
     await tap(button('Add Entry').last);
     await waitFor(find.textContaining('Next bottles:'));
     final formula = await stored('Feed', 'Formula');
@@ -296,7 +306,23 @@ void main() {
     await tapText('Cancel');
     await tapText('Edit');
     await type('Amount', '5');
+    // The other parent logs many entries, which rebuilds the list behind.
+    final batch = db.batch();
+    final added = [for (var i = 0; i < 30; i++) entries.doc()];
+    for (final doc in added) {
+      batch.set(doc, {
+        'type': 'Feed',
+        'subType': 'Formula',
+        'startTime': Timestamp.now(),
+        'amount': 1,
+        'unit': 'oz',
+        'notes': '',
+      });
+    }
+    await batch.commit();
+    await tester.pumpAndSettle();
     await tapText('Save');
+    await Future.wait([for (final doc in added) doc.delete()]);
     await waitFor(find.textContaining('5.0 oz / 148 ml'));
     expect((await stored('Feed', 'Formula'))['notes'], 'Brand B\nhalf asleep');
 

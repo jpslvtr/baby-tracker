@@ -1,0 +1,28 @@
+{
+    "title": "Burp Log",
+    "footer": "",
+    "basePath": "/baby-tracker/",
+    "firebase": {
+        "apiKey": "example",
+        "authDomain": "example.firebaseapp.com",
+        "projectId": "demo-burp-log",
+        "storageBucket": "example",
+        "messagingSenderId": "1",
+        "appId": "1:1:web:1"
+    },
+    "allowedEmails": ["owner@example.com"],
+    "iosApp": true,
+    "birthDate": "2026-01-01",
+    "timeZone": "America/New_York",
+    "defaultUnit": "oz",
+    "features": {
+        "breastMilk": { "state": "archived" },
+        "formula": { "state": "on", "brands": ["Bobbie"], "pastBrands": ["Enfamil"] },
+        "solids": { "state": "on" },
+        "sleep": { "state": "on", "dayStartHour": 7, "nightStartHour": 19 },
+        "pumping": { "state": "on", "intervalHours": 4 },
+        "vitaminD": { "state": "on", "startDate": "2026-01-01" },
+        "nextFeeds": { "enabled": true, "intervalHours": 3 },
+        "timeZoneSwitcher": { "enabled": false, "zones": [] }
+    }
+}
