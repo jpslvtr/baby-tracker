@@ -1,7 +1,7 @@
 node_modules
 dist
 
-# Personal settings, written by npm run setup
+# Personal settings. The first is left over from the website.
 tracker.config.json
 firestore.rules
 .firebaserc
