@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
 import 'controls.dart';
 
 const _commonBrands = [
@@ -148,8 +149,13 @@ class _BrandSheetState extends State<_BrandSheet> {
                 autocorrect: false,
                 decoration: InputDecoration(
                   hintText: 'Add another brand',
+                  suffixIconConstraints: const BoxConstraints.tightFor(
+                    width: 48,
+                    height: controlHeight,
+                  ),
                   suffixIcon: IconButton(
                     tooltip: 'Add brand',
+                    padding: EdgeInsets.zero,
                     icon: const Icon(Icons.add, size: 20),
                     onPressed: _addTyped,
                   ),

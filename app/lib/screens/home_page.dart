@@ -153,7 +153,7 @@ class _Header extends StatelessWidget {
       _ZoneButton(familyZone: ready.settings.timeZone),
       const SizedBox(width: 8),
       SizedBox.square(
-        dimension: 38,
+        dimension: controlHeight,
         child: AppButton.icon(
           'Settings',
           icon: Icons.settings,
@@ -183,11 +183,9 @@ class _ZoneButton extends StatelessWidget {
       child: SizedBox(
         // "GMT+3:30" needs more room than "EST" to stay on one line.
         width: label.length > 6 ? 84 : 66,
-        height: 38,
         child: AppButton(
           label,
           fontSize: 13,
-          padding: const EdgeInsets.symmetric(horizontal: 4),
           onPressed: () async {
             final zone = await pickZone(context, selected: shown);
             if (zone != null) {

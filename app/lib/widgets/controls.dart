@@ -53,7 +53,6 @@ class AppButton extends StatefulWidget {
     this.tone = ButtonTone.plain,
     this.leading,
     this.fontSize = 15,
-    this.padding = const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
   }) : icon = null;
 
   /// [label] is read aloud but not shown.
@@ -64,8 +63,7 @@ class AppButton extends StatefulWidget {
     required this.onPressed,
   }) : tone = ButtonTone.plain,
        leading = null,
-       fontSize = 15,
-       padding = const EdgeInsets.all(8);
+       fontSize = 15;
 
   final String label;
   final IconData? icon;
@@ -75,7 +73,6 @@ class AppButton extends StatefulWidget {
   final VoidCallback? onPressed;
   final ButtonTone tone;
   final double fontSize;
-  final EdgeInsets padding;
 
   @override
   State<AppButton> createState() => _AppButtonState();
@@ -108,7 +105,8 @@ class _AppButtonState extends State<AppButton> {
         onTapCancel: enabled ? () => _setPressed(false) : null,
         child: Container(
           alignment: Alignment.center,
-          padding: widget.padding,
+          constraints: const BoxConstraints(minHeight: controlHeight),
+          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
           decoration: BoxDecoration(
             color: _pressed
                 ? Color.lerp(tone.fill, tone.text, 0.25)
@@ -242,7 +240,7 @@ class Select<T> extends StatelessWidget {
       onTap: () => pickOption(context, value, options, onChanged),
       borderRadius: corners,
       child: Container(
-        height: 44,
+        constraints: const BoxConstraints(minHeight: controlHeight),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: context.colors.fieldBox,
         child: Row(
@@ -397,8 +395,10 @@ class Segmented<T extends Object> extends StatelessWidget {
         : context.colors.card,
     children: {
       for (final MapEntry(:key, value: label) in options.entries)
-        key: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+        key: Container(
+          alignment: Alignment.center,
+          // The control adds 2 above and below.
+          constraints: const BoxConstraints(minHeight: controlHeight - 4),
           child: Text(
             label,
             style: TextStyle(fontSize: 14, color: context.colors.foreground),
@@ -598,17 +598,20 @@ class PickerField extends StatelessWidget {
         onTap: onTap,
         borderRadius: corners,
         child: Container(
-          height: 44,
+          constraints: const BoxConstraints(minHeight: controlHeight),
           decoration: context.colors.fieldBox,
           child: Stack(
             alignment: Alignment.center,
             children: [
               Text(value ?? '', style: const TextStyle(fontSize: 15)),
               if (value != null && onClear != null)
-                Align(
-                  alignment: Alignment.centerRight,
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  right: 0,
                   child: IconButton(
                     tooltip: 'Clear',
+                    padding: EdgeInsets.zero,
                     icon: Icon(
                       Icons.clear,
                       size: 18,

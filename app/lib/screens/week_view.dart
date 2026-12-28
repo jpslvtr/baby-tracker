@@ -126,11 +126,7 @@ class _WeekViewState extends State<WeekView> {
           width: 45,
           child: Tooltip(
             message: message,
-            child: AppButton(
-              label,
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              onPressed: onPressed,
-            ),
+            child: AppButton(label, onPressed: onPressed),
           ),
         );
 
@@ -168,7 +164,6 @@ class _WeekViewState extends State<WeekView> {
           AppButton(
             'Current Week',
             fontSize: 14,
-            padding: const EdgeInsets.all(10),
             onPressed: _isAtToday
                 ? null
                 : () => _jump(_offsetCentering(_today)),

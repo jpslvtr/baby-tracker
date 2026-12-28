@@ -10,6 +10,10 @@ abstract final class EntryColors {
 }
 
 const corners = BorderRadius.all(Radius.circular(12));
+
+/// Every button and field is this tall, unless large text needs more.
+const controlHeight = 33.0;
+
 const cardCorners = BorderRadius.all(Radius.circular(20));
 
 /// Mostly grays, so that color is left to mean something: an entry's type, a
@@ -184,7 +188,7 @@ ThemeData _theme(Palette colors, ColorScheme base) {
       filled: true,
       fillColor: colors.field,
       hintStyle: TextStyle(color: colors.faintText),
-      contentPadding: const EdgeInsets.all(12),
+      contentPadding: const EdgeInsets.symmetric(vertical: 7.5, horizontal: 12),
       border: inputOutline(Colors.transparent),
       enabledBorder: inputOutline(Colors.transparent),
       focusedBorder: inputOutline(colors.faintText),
