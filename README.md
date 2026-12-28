@@ -14,7 +14,7 @@ An iPhone app for logging a baby's diapers, bottles, sleep and more. Entries sho
 
 Each one is on or off in Settings. Turning one off hides it from the Add tab and keeps its past entries.
 
-The Data tab has two views. Week scrolls through every day since birth, and Entries has the filters, totals and list. There are also graphs. Settings has the day each week starts on, which applies to that phone only, and Export entries, which saves or sends a JSON file.
+The Data tab has two views. Entries has the filters, totals and list, and Week scrolls through every day since birth. There are also graphs. Settings has the day each week starts on, which applies to that phone only, and Export entries, which saves or sends a JSON file.
 
 Anyone who signs in can start a family and invite others with a code. Families cannot see each other's entries.
 
