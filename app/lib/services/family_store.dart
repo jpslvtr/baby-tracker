@@ -17,8 +17,9 @@ class UserFacingError implements Exception {
   String toString() => message;
 }
 
-/// Where one family's data lives. The website keeps its single family at the
-/// top level of the database; every other family has its own document.
+/// Where one family's data lives. The first family began on a website, since
+/// closed, and is at the top level of the database. Every other family has its
+/// own document.
 class Family {
   Family.website(FirebaseFirestore db)
     : id = null,
@@ -42,6 +43,8 @@ class Family {
   final CollectionReference<Map<String, dynamic>> entries;
   final CollectionReference<Map<String, dynamic>> vitaminD;
   final DocumentReference<Map<String, dynamic>> _settings;
+
+  /// Versions up to build 18 wrote this on every change, for the website.
   final DocumentReference<Map<String, dynamic>> _marker;
 
   /// Its accounts are listed outside the app, and others can join by code.
@@ -239,7 +242,9 @@ class FamilyStore {
 
   /// Removes this person. The last member to leave deletes the family's data.
   Future<void> leaveFamily(User user, Family family) async {
-    if (family.isWebsite) return _stopBeingGuest(user);
+    if (family.isWebsite) {
+      return _guestDoc(user).delete().timeout(answerLimit);
+    }
     final members =
         (await family._settings
                 .get(const GetOptions(source: Source.server))
@@ -262,15 +267,6 @@ class FamilyStore {
       });
     }
     await leave.commit().timeout(answerLimit);
-  }
-
-  Future<void> _stopBeingGuest(User user) async {
-    try {
-      await _guestDoc(user).delete().timeout(answerLimit);
-    } on FirebaseException catch (error) {
-      // Without app sign-ups there are no guests, and the rules refuse this.
-      if (error.code != 'permission-denied') rethrow;
-    }
   }
 
   Future<void> _deleteAll(Query<Map<String, dynamic>> query) async {
@@ -376,37 +372,17 @@ class FamilyStore {
     ).get(const GetOptions(source: Source.server)).timeout(_exportLimit),
   );
 
-  Future<void> setVitaminD(Family family, CalendarDay day, bool given) =>
-      _write(
-        family,
-        (batch) => batch.set(family.vitaminD.doc('$day'), {
-          'given': given,
-          'date': Timestamp.now(),
-        }),
-      );
+  Future<void> setVitaminD(Family family, CalendarDay day, bool given) => family
+      .vitaminD
+      .doc('$day')
+      .set({'given': given, 'date': Timestamp.now()});
 
   /// Completes once the server has the entry. Offline, the entry still shows
   /// right away and uploads later, so callers should not block on this.
-  Future<void> save(Family family, Entry entry) => _write(family, (batch) {
-    if (entry.id.isEmpty) {
-      batch.set(family.entries.doc(), entry.toMap());
-    } else {
-      batch.update(family.entries.doc(entry.id), entry.toMap());
-    }
-  });
+  Future<void> save(Family family, Entry entry) => entry.id.isEmpty
+      ? family.entries.doc().set(entry.toMap())
+      : family.entries.doc(entry.id).update(entry.toMap());
 
   Future<void> delete(Family family, Entry entry) =>
-      _write(family, (batch) => batch.delete(family.entries.doc(entry.id)));
-
-  /// The website refreshes when it sees the marker change.
-  Future<void> _write(Family family, void Function(WriteBatch) change) {
-    final batch = _db.batch();
-    change(batch);
-    batch.set(family._marker, {
-      'at': FieldValue.serverTimestamp(),
-      'by': 'ios',
-      'nonce': _randomCode(12),
-    });
-    return batch.commit();
-  }
+      family.entries.doc(entry.id).delete();
 }

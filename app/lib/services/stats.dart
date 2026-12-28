@@ -100,7 +100,7 @@ SleepTotal sleepBetween(
 }
 
 /// Sleep from the evening before [first] to the evening of [last], so each
-/// night belongs to the day it ends on. This matches the website.
+/// night belongs to the day it ends on.
 SleepTotal sleepForDays(
   Iterable<Entry> entries,
   CalendarDay first,

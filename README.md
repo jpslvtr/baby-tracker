@@ -85,11 +85,11 @@ The plist, `Secrets.xcconfig` and `firestore.rules` are gitignored.
 ## Your data
 
 The data lives in your Firestore database:
-- `families`: one document per family, with its members and settings. Under each are its `entries`, its `vitaminD` days and `meta/lastChange`, which is updated on every change.
+- `families`: one document per family, with its members and settings. Under each are its `entries` and its `vitaminD` days.
 - `users`: which family each person is in
 - `invites`: codes that have not been used. Each works once, for 7 days.
 
-One family can also live at the top level of the database, in `entries`, `vitaminD` and `meta`. This is how the website that came before the app kept its data, and the code calls it the website's family. The accounts listed in `firestore.rules` open it, and so do the people they invite, who are in `guests`. To remove one of those people, delete their document in `guests`. Its name is their user ID, which Firebase lists under Authentication. To change the listed accounts, edit `firestore.rules` and run `npm run deploy:firestore`.
+One family can also live at the top level of the database, in `entries`, `vitaminD` and `meta`. This is how the website that came before the app kept its data, and the code calls it the website's family. The accounts listed in `firestore.rules` open it, and so do the people they invite, who are in `guests`. To remove one of those people, delete their document in `guests`. Its name is their user ID, which Firebase lists under Authentication. Delete any codes in `invites` too, since each unused one works for 7 days. To change the listed accounts, edit `firestore.rules` and run `npm run deploy:firestore`.
 
 Firebase's free tier covers a family's use.
 
