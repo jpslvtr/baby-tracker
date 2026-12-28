@@ -67,9 +67,11 @@ class _LoginPageState extends State<LoginPage> {
                           'Continue with Google',
                           leading: Image.asset(
                             'assets/google_logo.png',
-                            height: 15,
+                            height: 18,
                           ),
                           tone: ButtonTone.outlined,
+                          fontSize: 18,
+                          height: 48,
                           onPressed: () =>
                               _run((auth) => auth.signInWithGoogle()),
                         ),
@@ -77,10 +79,12 @@ class _LoginPageState extends State<LoginPage> {
                         AppButton(
                           'Continue with Apple',
                           leading: CustomPaint(
-                            size: const Size(13, 16),
+                            size: const Size(16, 20),
                             painter: AppleLogoPainter(color: colors.card),
                           ),
                           tone: ButtonTone.primary,
+                          fontSize: 18,
+                          height: 48,
                           onPressed: () =>
                               _run((auth) => auth.signInWithApple()),
                         ),
