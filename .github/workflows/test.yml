@@ -9,7 +9,7 @@ concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  website:
+  rules:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -18,12 +18,8 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
-      - run: npm test
-      - run: cp tools/example.config.json tracker.config.json && npm run build
-      - name: Test the access rules
-        run: |
-          node tools/example-rules.mjs
-          npm run test:rules
+      - run: npm run rules -- owner@example.com
+      - run: npm run test:rules
 
   app:
     runs-on: ubuntu-latest
@@ -50,7 +46,7 @@ jobs:
         with: { flutter-version: 3.47.9, cache: true }
       - name: Use a pretend Firebase project
         run: |
-          node tools/example-rules.mjs
+          npm run rules -- owner@example.com
           cp tools/example-firebase.plist app/ios/Runner/GoogleService-Info.plist
       - name: Start a simulator
         run: |

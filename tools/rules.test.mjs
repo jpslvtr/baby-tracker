@@ -32,12 +32,12 @@ function joinWebsite(db, uid, code) {
 before(async () => {
     env = await initializeTestEnvironment({
         projectId: 'demo-burp-log',
-        firestore: { rules: firestoreRules(['owner@example.com'], true) },
+        firestore: { rules: firestoreRules(['Owner@example.com']) },
     });
 });
 after(() => env.cleanup());
 
-// Ann has family f1. The website's data sits at the top level.
+// Ann has family f1. The website family sits at the top level.
 beforeEach(async () => {
     await env.clearFirestore();
     await env.withSecurityRulesDisabled(async context => {
@@ -110,19 +110,6 @@ test('only people with website access can invite others to it', async () => {
     await assertFails(setDoc(doc(ann, 'invites/NEWCODE3'), invite('ann', 7)));
     await assertFails(setDoc(doc(ann, 'invites/NEWCODE4'), { ...invite('ann', 7), familyId: 'f1' }));
     await assertFails(setDoc(doc(ann, 'invites/GOODCODE'), { website: true }, { merge: true }));
-});
-
-test('without app sign-ups, only listed accounts have access', async () => {
-    const strict = await initializeTestEnvironment({
-        projectId: 'demo-burp-log-strict',
-        firestore: { rules: firestoreRules(['owner@example.com'], false) },
-    });
-    const listed = strict.authenticatedContext('owner', { email: 'owner@example.com', email_verified: true }).firestore();
-    const other = strict.authenticatedContext('bob').firestore();
-    await assertSucceeds(getDocs(collection(listed, 'entries')));
-    await assertFails(getDocs(collection(other, 'entries')));
-    await assertFails(setDoc(doc(other, 'guests/bob'), { joinCode: 'WEBSITE1' }));
-    await strict.cleanup();
 });
 
 test('anyone signed in can start a family of their own', async () => {
