@@ -290,10 +290,12 @@ void main() {
 
     // Filter, edit and delete.
     await tapText('Data');
+    await waitFor(stat('Total Milk Volume', '7.5 oz / 222 ml'));
+    expect(find.text('Yes'), findsNothing);
+    await tapText('Week');
     await waitFor(find.text('Yes'));
     await waitFor(stat('Total Milk Volume', '7.5 oz / 222 ml'));
     await tapText('Entries');
-    await waitFor(stat('Total Milk Volume', '7.5 oz / 222 ml'));
     await choose('Filter by Type', 'Bottle - Formula');
     await scrollTo(find.textContaining('half asleep'));
     await tapText('Edit');

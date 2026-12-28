@@ -109,6 +109,7 @@ void main() {
     await waitFor(find.text("Robin's Day"));
     expect(find.text('LAST PUMP'), findsNothing);
     await tapText('Data');
+    await tapText('Week');
     await waitFor(stat('Total Milk Volume', '7.5 oz / 222 ml'));
     expect(find.text('Yes'), findsOneWidget);
     await tapText('Entries');

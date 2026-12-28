@@ -6,7 +6,7 @@ import '../widgets/controls.dart';
 import 'entries_view.dart';
 import 'week_view.dart';
 
-enum _View { week, entries }
+enum _View { entries, week }
 
 class DataTab extends StatefulWidget {
   const DataTab({super.key, required this.ready});
@@ -18,7 +18,7 @@ class DataTab extends StatefulWidget {
 }
 
 class _DataTabState extends State<DataTab> {
-  _View _view = _View.week;
+  _View _view = _View.entries;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +32,7 @@ class _DataTabState extends State<DataTab> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Segmented<_View>(
             value: _view,
-            options: const {_View.week: 'Week', _View.entries: 'Entries'},
+            options: const {_View.entries: 'Entries', _View.week: 'Week'},
             onChanged: (view) => setState(() => _view = view),
           ),
         ),
@@ -42,12 +42,12 @@ class _DataTabState extends State<DataTab> {
             index: _view.index,
             sizing: StackFit.expand,
             children: [
+              EntriesView(ready: ready),
               WeekView(
                 key: ValueKey(firstWeek),
                 ready: ready,
                 weekStart: weekStart,
               ),
-              EntriesView(ready: ready),
             ],
           ),
         ),
